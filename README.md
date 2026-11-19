@@ -276,6 +276,8 @@ A wrong API call should never cost you money you did not intend. This tool is bu
 - Nothing in the test suite leaves a billed resource running. The whole build is tracked in a cost ledger in [docs/ROADMAP.md](docs/ROADMAP.md), with a target of under five cents total.
 - Each tool also sets an MCP annotation so a client can tell a read from a write and a delete from a create. The annotation is a hint on top of the guards above, not a replacement. The MCP spec says clients must treat annotations as untrusted.
 
+`cloud_create_load_balancer` can attach Primary IPs you already have. Pass `public_net.ipv4` and `public_net.ipv6` as the ids of unassigned Primary IPs in the same location. Leave a version out, or pass null, and Hetzner allocates that address. The public interface has to stay on, and the address stays on that load balancer for its whole life. Creating it is still billed and still needs confirm.
+
 ## Quick start
 
 The fastest path is `npx hetzner-mcp setup` above. The steps below are the manual path, for wiring a client by hand or scripting it in CI.
