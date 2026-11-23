@@ -15,6 +15,8 @@ Changelog, and this project follows semantic versioning.
 - The map's image list no longer reads the `deprecated` field. Hetzner removed it from Images, Server Types and Load Balancer Types on 2 November 2026. An image with a `deprecation` object is still left out.
 - `cloud_create_network` says to use subnet type `cloud`. Type `server` is deprecated and will be removed on 15 April 2027.
 - `docs/ENDPOINT-AUDIT.md` records the Hetzner Cloud API changelog from September through November 2026. `docs/VALIDATION.md` notes that the old `cloud_list_datacenters` result is historical.
+### Added
+- Every tool now sets MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) so a client can tell a read from a write and a delete from an additive create. Before, no tool set them, so the spec defaults presented every list and get as a possibly destructive write. The hints sit on top of the cost guard, the confirm requirement, and read-only mode, which are unchanged. The MCP spec says clients must treat annotations as untrusted hints. The tool list grows by those hint objects, to about 11,100 tokens, or about 7,000 with `HETZNER_MCP_TOOLS=lean`.
 
 ## [0.7.3] - 2026-11-14
 
