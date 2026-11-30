@@ -76,10 +76,8 @@ const ADDITIVE = [
   "cloud_create_volume",
   "cloud_attach_volume",
   "cloud_create_network",
-  "cloud_create_firewall",
   "cloud_create_load_balancer",
   "cloud_create_floating_ip",
-  "cloud_assign_floating_ip",
   "cloud_create_primary_ip",
   "cloud_assign_primary_ip",
   "cloud_create_ssh_key",
@@ -92,6 +90,9 @@ const ADDITIVE = [
  * any method, including power-off, rebuild, and DELETE, so they take the cautious hint.
  */
 const DESTRUCTIVE = [
+  // Can cut traffic to a running server: a firewall applied on create, a floating IP moved off another server.
+  "cloud_create_firewall",
+  "cloud_assign_floating_ip",
   "cloud_delete_server",
   "cloud_delete_volume",
   "cloud_detach_volume",

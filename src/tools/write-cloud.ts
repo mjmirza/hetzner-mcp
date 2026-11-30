@@ -140,7 +140,8 @@ export function registerCloudWriteTools(server: McpServer, cfg: HetznerConfig): 
   server.registerTool(
     "cloud_create_firewall",
     {
-      annotations: additive,
+      // With apply_to it changes what reaches a running server at once, so a host should ask first.
+      annotations: destructive,
       title: "Create a firewall",
       description: "Create a firewall with rules. Free.",
       inputSchema: {
@@ -223,7 +224,7 @@ export function registerCloudWriteTools(server: McpServer, cfg: HetznerConfig): 
   );
   server.registerTool(
     "cloud_assign_floating_ip",
-    { annotations: additive, title: "Assign a floating IP", description: "Assign a floating IP to a server.", inputSchema: { id: id.describe("Floating IP id."), server: z.number().describe("Server id.") } },
+    { annotations: destructive, title: "Assign a floating IP", description: "Assign a floating IP to a server.", inputSchema: { id: id.describe("Floating IP id."), server: z.number().describe("Server id.") } },
     async (a) => guarded(cfg, { method: "POST", path: `/floating_ips/${enc(a.id)}/actions/assign`, label: `Assigning floating IP ${a.id}`, body: { server: a.server } }),
   );
   server.registerTool(
