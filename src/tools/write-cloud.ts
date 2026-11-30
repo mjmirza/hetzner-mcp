@@ -121,7 +121,7 @@ export function registerCloudWriteTools(server: McpServer, cfg: HetznerConfig): 
       inputSchema: {
         name: z.string().min(1).describe("Network name."),
         ip_range: z.string().describe("CIDR of the whole network, for example 10.0.0.0/16."),
-        subnets: z.array(z.record(z.string(), z.unknown())).optional().describe("Optional subnets to create with the network. Use type cloud. Type server is deprecated."),
+        subnets: z.array(z.record(z.string(), z.unknown())).optional().describe("Optional subnets for the network. Use type cloud, not the deprecated server."),
         expose_routes_to_vswitch: z.boolean().optional(),
       },
     },
