@@ -8,6 +8,7 @@ Changelog, and this project follows semantic versioning.
 ### Fixed
 - A load balancer label selector was counted as one target. A selector that resolved to several servers was reported as a single point of failure, and a selector that matched nothing was not reported as idle. The map now counts and links the servers the selector resolved to. A firewall applied by label selector now draws that protection link as well.
 - A resource id typed as text now has to be a positive integer with no leading zero. `0`, `00` and `01` used to pass the check and were sent on to Hetzner.
+- The warning before a server delete now reads every page of primary IPs, snapshots, and backups, up to the page cap. Before, anything after the first 50 was left out, so it could keep billing with no mention. When the cap stops the read, the warning says the check is incomplete.
 
 ## [0.7.3] - 2026-11-14
 
