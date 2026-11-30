@@ -5,6 +5,9 @@ Changelog, and this project follows semantic versioning.
 
 ## [Unreleased]
 
+### Added
+- `storagebox_list_snapshots` lists the snapshots on one storage box, manual and automatic. `storagebox_list_subaccounts` lists its extra logins and their access settings. Both are free reads. Pass the storage box id, a positive integer with no leading zero. Filters go in `query`: snapshots take `is_automatic` and `sort` (`id`, `name`, or `created`, with optional `:asc` or `:desc`), and subaccounts take `username` and `sort` (`id` or `created`, with optional `:asc` or `:desc`). These two lists are not paginated. The compact view keeps a snapshot's name, description, automatic flag, created time, and size, and a subaccount's name, username, home directory, server, access settings, and description. `HETZNER_MCP_TOOLS=lean` leaves them out with the other list shortcuts. The full tool list is about 11,700 tokens. Lean mode stays about 7,200.
+
 ## [0.8.0] - 2026-11-30
 
 ### Fixed

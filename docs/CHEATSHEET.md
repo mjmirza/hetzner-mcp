@@ -7,7 +7,7 @@ A one-page reference for the hetzner-mcp tools and surfaces, and how it compares
 | Surface | Host | Auth | Manages |
 |---|---|---|---|
 | Cloud | api.hetzner.cloud/v1 | Bearer token | servers, networks, volumes, firewalls, load balancers, floating and primary IPs, placement groups, SSH keys, images, certificates, DNS zones |
-| Storage Box | api.hetzner.com/v1 | same Bearer token | storage boxes |
+| Storage Box | api.hetzner.com/v1 | same Bearer token | storage boxes, their snapshots and subaccounts |
 | Robot | robot-ws.your-server.de | HTTP Basic | dedicated servers, vSwitches, IPs, subnets, rDNS |
 
 ## Generic tools, complete coverage
@@ -29,7 +29,8 @@ cloud_list_floating_ips, cloud_list_primary_ips, cloud_list_placement_groups,
 cloud_list_certificates, cloud_list_images, cloud_list_isos, cloud_list_dns_zones,
 cloud_list_server_types, cloud_list_locations, cloud_list_network_members, cloud_get_pricing, find_capacity, infra_map,
 infra_audit, spend_history,
-storagebox_list, storagebox_list_types, robot_list_servers, robot_list_ips,
+storagebox_list, storagebox_list_types, storagebox_list_snapshots, storagebox_list_subaccounts,
+robot_list_servers, robot_list_ips,
 robot_list_subnets, robot_list_vswitches, robot_list_failover, robot_list_ssh_keys,
 robot_list_rdns. Plus contribute_or_report.
 

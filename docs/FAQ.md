@@ -77,7 +77,7 @@ agent is driving, and it is the part a quick personal script skips.
 ### Will it bloat my agent context, MCPs are token hungry?
 
 It is built not to. List responses are compacted by default with a hard size cap, full payloads
-are opt in, and the surface is 34 focused tools, three of which already cover every endpoint. See
+are opt in, and the surface is 61 tools, three of which already cover every endpoint. See
 docs/TOKEN-BUDGET.md.
 
 ### What happens when Hetzner adds new endpoints, does it rot?

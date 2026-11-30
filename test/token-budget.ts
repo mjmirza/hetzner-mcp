@@ -38,10 +38,12 @@ process.stdout.write(`lean: tools=${lean.length} list=${leanChars} chars (about 
 // Raised by the size of spend_history (about 530 chars) when it was added.
 // Raised again for the annotation object on every tool. Measured at 44403 chars full and 27858 lean.
 // Raised for cloud_create_load_balancer public_net. Measured at 45208 chars full and 28663 lean.
-assert("full tool list stays under 46000 chars", listChars < 46000);
+// Raised for storagebox_list_snapshots and storagebox_list_subaccounts. Measured at 46961 chars full. Lean unchanged at 28663.
+assert("full tool list stays under 47800 chars", listChars < 47800);
 assert("lean tool list stays under 28800 chars", leanChars < 28800);
 assert("lean keeps the request, write, map, audit and spend tools", ["cloud_request", "cloud_create_server", "infra_map", "infra_audit", "spend_history"].every((n) => lean.some((t) => t.name === n)));
-assert("lean drops the list shortcuts", !lean.some((t) => t.name === "cloud_list_servers"));
+assert("lean drops the list shortcuts", !lean.some((t) => t.name === "cloud_list_servers" || t.name === "storagebox_list_snapshots" || t.name === "storagebox_list_subaccounts"));
+assert("full set keeps the storage box snapshot and subaccount lists", ["storagebox_list_snapshots", "storagebox_list_subaccounts"].every((n) => tools.some((t) => t.name === n)));
 assert("no tool repeats its name as its title", tools.every((t) => t.title !== t.name));
 assert("every tool still has a description", tools.every((t) => (t.description ?? "").length > 10));
 
