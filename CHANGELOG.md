@@ -5,19 +5,25 @@ Changelog, and this project follows semantic versioning.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-30
+
 ### Fixed
 - A load balancer label selector was counted as one target. A selector that resolved to several servers was reported as a single point of failure, and a selector that matched nothing was not reported as idle. The map now counts and links the servers the selector resolved to. A firewall applied by label selector now draws that protection link as well.
 - A resource id typed as text now has to be a positive integer with no leading zero. `0`, `00` and `01` used to pass the check and were sent on to Hetzner.
 - The warning before a server delete now reads every page of primary IPs, snapshots, and backups, up to the page cap. Before, anything after the first 50 was left out, so it could keep billing with no mention. When the cap stops the read, the warning says the check is incomplete.
 - Compact list replies keep the fields a list is for. A server or load balancer includes its public IPv4 and IPv6, a volume includes its size and the server it is attached to, a network includes its IP range, and a snapshot includes its description. `verbose: true` still returns the full payload.
+
 ### Changed
 - Creating or attaching a volume now sends `assignee` (`{ id, type: "server" }`) instead of the deprecated `server` property. The tools and the map still take a server id. Reading which server a volume is on uses `assignee` when the response has that field, and `server` only when it does not. Hetzner removes `server` on 27 October 2027.
 - The map's image list no longer reads the `deprecated` field. Hetzner removed it from Images, Server Types and Load Balancer Types on 2 November 2026. An image with a `deprecation` object is still left out.
 - `cloud_create_network` says to use subnet type `cloud`. Type `server` is deprecated and will be removed on 15 April 2027.
 - `docs/ENDPOINT-AUDIT.md` records the Hetzner Cloud API changelog from September through November 2026. `docs/VALIDATION.md` notes that the old `cloud_list_datacenters` result is historical.
+- NOTICE, llms.txt, the FAQ, the roadmap, the master checklist, and the README sponsor line now name the OpenRoots Agent License 2.3 (SPDX LicenseRef-OpenRoots-ORA-2.3) that LICENSE carries.
+
+- Dependencies refreshed within their majors: vite 8.4.0, @vitejs/plugin-react 6.3.0, playwright 1.65.1, pdfjs-dist 6.5.438, fallow 3.42.0, @dagrejs/dagre 3.1.4, tailwind-merge 3.7.1, @types/node 26.6.11, @types/react 19.3.3. npm audit reports 0 vulnerabilities.
+
 ### Added
 - Every tool now sets MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) so a client can tell a read from a write and a delete from an additive create. Before, no tool set them, so the spec defaults presented every list and get as a possibly destructive write. The hints sit on top of the cost guard, the confirm requirement, and read-only mode, which are unchanged. The MCP spec says clients must treat annotations as untrusted hints. The tool list grows by those hint objects, to about 11,100 tokens, or about 7,000 with `HETZNER_MCP_TOOLS=lean`.
-- NOTICE, llms.txt, the FAQ, the roadmap, the master checklist, and the README sponsor line now name the OpenRoots Agent License 2.3 (SPDX LicenseRef-OpenRoots-ORA-2.3) that LICENSE carries.
 - `cloud_create_load_balancer` can assign existing Primary IPs when the load balancer is created. Pass `public_net.ipv4` and `public_net.ipv6` as Primary IP ids. Omit either field, or set it to null, and Hetzner allocates that address as before. The fields are refused when `public_interface` is false. The assignment lasts for the life of the load balancer.
 
 ## [0.7.3] - 2026-11-14

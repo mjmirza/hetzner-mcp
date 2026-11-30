@@ -43,6 +43,10 @@ robot_list_rdns. Plus contribute_or_report.
 | DELETE anything | free, stops billing | yes, data loss guard |
 | any write in read-only mode | n/a | refused |
 
+Every tool also carries an MCP annotation (read-only, additive or destructive) so a client knows what to confirm. Creating a firewall with `apply_to` and assigning a floating IP count as destructive, because both can cut traffic to a running server.
+
+A load balancer can reuse Primary IPs you already own. Pass their ids in `public_net.ipv4` and `public_net.ipv6` on `cloud_create_load_balancer`.
+
 ## How it compares to other Hetzner MCP servers
 
 | Project | Surfaces | Cost guard | Live endpoint audit | Token-efficient | Contribution loop |
