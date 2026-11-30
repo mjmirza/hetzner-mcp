@@ -260,7 +260,7 @@ A one-line summary sits at the top, for example "12 invoices, all totals check o
 
 Every answer is shaped to cost your AI as few tokens as possible. Lists come back as a compact view. A server or load balancer keeps its public addresses, a volume keeps its size and which server it is on, and nested objects collapse to their name (a server type reads `cx23`, not its full price table). Empty fields are dropped, and JSON is not indented. Pass `verbose: true` whenever you need everything. Measured on a live account, this cut server type lists by 49%, locations by 47%, and images by 40%.
 
-The tool list itself costs tokens in every conversation. Set `HETZNER_MCP_TOOLS=lean` to skip the 27 list shortcuts; `cloud_request` with GET reads the same data, and the tool list drops from about 11,100 to 7,000 tokens. A test in CI fails if the tool list or the common answers grow past their budget.
+The tool list itself costs tokens in every conversation. Set `HETZNER_MCP_TOOLS=lean` to skip the 27 list shortcuts; `cloud_request` with GET reads the same data, and the tool list drops from about 11,300 to 7,200 tokens. A test in CI fails if the tool list or the common answers grow past their budget.
 
 ## Cost safety, the part you actually worry about
 
