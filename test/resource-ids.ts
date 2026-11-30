@@ -104,7 +104,8 @@ assert("attach refuses a leading-zero volume id", attachBad.isError && calls.len
 calls.length = 0;
 const attach = await call("cloud_attach_volume", { id: "7", server: 3 });
 const attachHit = calls.find((c) => c.method === "POST" && c.path.endsWith("/volumes/7/actions/attach"));
-assert("attach sends the volume id and the server", !attach.isError && !!attachHit && JSON.parse(attachHit.body ?? "{}").server === 3 && calls.length === 1);
+const attachBody = JSON.parse(attachHit?.body ?? "{}");
+assert("attach sends the volume id and the server as the assignee", !attach.isError && !!attachHit && attachBody.assignee?.id === 3 && attachBody.assignee?.type === "server" && !("server" in attachBody) && calls.length === 1);
 
 calls.length = 0;
 const detach = await call("cloud_detach_volume", { id: 7 });
