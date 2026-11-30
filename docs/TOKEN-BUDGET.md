@@ -17,8 +17,12 @@ token efficient on purpose.
 
 ## Response discipline
 
-- List responses are compacted by default. Each item is projected to a small set of useful
-  fields, id, name, status, type, ip, and a few more, instead of the full payload.
+- List responses are compacted by default. Each item keeps a small set of useful fields:
+  id, name, status, type, and its address. A server or load balancer address lives under
+  public_net, so the compact view copies that out as ipv4 and ipv6. A volume keeps its size
+  and the server it is attached to, a network keeps its IP range, an image keeps its
+  description and size, and a floating IP keeps its home location. The rest of the payload
+  stays out unless verbose is true.
 - A hard size cap of 24000 characters, roughly 6000 tokens, is applied to every response,
   with a truncation hint that tells the caller to narrow with an id or a query.
 - verbose true returns the full payload only when the caller actually needs it.

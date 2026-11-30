@@ -10,20 +10,37 @@ const MAX_CHARS = 24000;
 // Free text people type into Hetzner. Kept as JSON, but flattened to one bounded line.
 const TEXT_FIELDS = new Set(["name", "description", "server_name"]);
 
-/** Fields worth keeping in a compact list view across Cloud, Storage Box, and Robot. */
+/**
+ * Fields worth keeping in a compact list view across Cloud, Storage Box, and Robot.
+ * Addresses, sizes, and names that Hetzner nests (public_net, home_location) are copied
+ * in projectItem. Everything else stays behind verbose:true.
+ */
 const COMPACT_FIELDS = [
   "id",
   "name",
+  "description",
   "status",
   "type",
   "server_type",
   "load_balancer_type",
+  "storage_box_type",
   "location",
   "datacenter",
   "ip",
   "ipv4",
   "ipv6",
+  "ip_range",
+  "size",
+  "image_size",
+  "disk_size",
+  "format",
+  "server",
+  "assignee_id",
+  "assignee_type",
+  "created_from",
   "created",
+  "command",
+  "progress",
   "labels",
   "product",
   "server_ip",
@@ -49,13 +66,39 @@ function projectItem(item: unknown): unknown {
     const v = flatten(inner[f], f);
     if (v !== undefined) picked[f] = v;
   }
+  // Servers and load balancers store the address under public_net, not as ipv4/ipv6.
+  const net = inner.public_net;
+  if (net && typeof net === "object" && !Array.isArray(net)) {
+    const n = net as Record<string, unknown>;
+    if (picked.ipv4 === undefined) {
+      const ip = addressOf(n.ipv4);
+      if (ip) picked.ipv4 = ip;
+    }
+    if (picked.ipv6 === undefined) {
+      const ip = addressOf(n.ipv6);
+      if (ip) picked.ipv6 = ip;
+    }
+  }
+  // Floating IPs use home_location. Keep the location name, not the city and country.
+  if (picked.location === undefined && "home_location" in inner) {
+    const home = flatten(inner.home_location, "location");
+    if (home !== undefined) picked.location = home;
+  }
   return Object.keys(picked).length > 0 ? picked : inner;
+}
+
+/** The ip string on a public_net address object, or nothing when it is missing or null. */
+function addressOf(value: unknown): string | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const ip = (value as Record<string, unknown>).ip;
+  return typeof ip === "string" && ip !== "" ? ip : undefined;
 }
 
 // Size fields a model needs to answer capacity questions without asking for verbose.
 const KEEP_NESTED: Record<string, string[]> = {
   server_type: ["name", "cores", "memory", "disk", "architecture", "cpu_type"],
   load_balancer_type: ["name", "max_connections", "max_targets"],
+  storage_box_type: ["name", "size"],
 };
 
 // A nested object such as server_type carries its full price table. In the compact view it
