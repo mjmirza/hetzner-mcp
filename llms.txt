@@ -9,7 +9,7 @@
 ## What it does
 - Three surfaces from one server. Cloud (api.hetzner.cloud), Storage Box (api.hetzner.com),
   Robot dedicated servers (robot-ws.your-server.de). DNS is part of the Cloud API.
-- 59 tools. 3 generic per-surface request tools for complete coverage, 27 curated read tools,
+- 61 tools. 3 generic per-surface request tools for complete coverage, 29 curated read tools,
   24 guarded write tools, infra_map (estate map with cost, risks and savings), infra_audit,
   spend_history (monthly spend estimates checked against added invoices), find_capacity
   (what can be ordered now, where), and 1 contribution tool.

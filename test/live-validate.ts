@@ -241,13 +241,29 @@ async function main(): Promise<void> {
   // ---- 5. STORAGE BOX surface: reads + billed cost-guard (no box is created). ----
   const names = new Set((await client.listTools()).tools.map((t) => t.name));
   if (names.has("storagebox_list")) {
-    await Promise.all(
-      ["storagebox_list", "storagebox_list_types"].map(async (t) => {
-        const r = await call(t, {});
+    const boxList = await call("storagebox_list", {});
+    record("read storagebox_list", !boxList.isError && !isApiError(textOf(boxList)), boxList.isError ? textOf(boxList).slice(0, 80) : "");
+    const boxTypes = await call("storagebox_list_types", {});
+    record("read storagebox_list_types", !boxTypes.isError && !isApiError(textOf(boxTypes)), boxTypes.isError ? textOf(boxTypes).slice(0, 80) : "");
+    let boxId: number | undefined;
+    try {
+      const raw = boxList.content?.find((c) => c.type === "text")?.text ?? "";
+      const parsed = JSON.parse(raw) as { items?: Array<{ id?: unknown }> };
+      const id = parsed.items?.[0]?.id;
+      if (typeof id === "number" && Number.isInteger(id) && id > 0) boxId = id;
+    } catch {
+      boxId = undefined;
+    }
+    if (boxId === undefined) {
+      record("read storagebox_list_snapshots", true, "skipped (no storage box)");
+      record("read storagebox_list_subaccounts", true, "skipped (no storage box)");
+    } else {
+      for (const t of ["storagebox_list_snapshots", "storagebox_list_subaccounts"]) {
+        const r = await call(t, { id: boxId });
         const txt = textOf(r);
         record(`read ${t}`, !r.isError && !isApiError(txt), r.isError ? txt.slice(0, 80) : "");
-      }),
-    );
+      }
+    }
     const guard = await call("storagebox_request", {
       method: "POST",
       path: "/storage_boxes",
