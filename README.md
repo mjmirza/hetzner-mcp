@@ -421,6 +421,10 @@ Hetzner is loved for its price, roughly one fifth to one tenth of comparable AWS
 
 Sourced from real community writeups. See [docs/COMMUNITY-PAINPOINTS.md](docs/COMMUNITY-PAINPOINTS.md) and the market gap in [docs/MARKET-ANALYSIS.md](docs/MARKET-ANALYSIS.md).
 
+## Also on OVHcloud
+
+Running on OVHcloud too? [ovh-mcp](https://github.com/mjmirza/ovh-mcp) is the same idea for OVHcloud. VPS, Public Cloud, dedicated servers, IP blocks, domains and DNS, orders and bills, with the same hard guard so nothing is ordered or billed without your yes. Install it with `npx ovh-mcp setup`. It is on [npm](https://www.npmjs.com/package/ovh-mcp).
+
 ## License
 
 OpenRoots Agent License 2.3. Free and unconditional at or below USD 20,000,000 annual revenue, and for any individual, nonprofit, school, or government body at any size. Above that threshold, a small self-reported royalty applies, capped per year. AI training on this code is not granted by either tier and needs a separate Compute license; human reading and search indexing are unaffected. The canonical text lives at [openroots.org/licenses/ora/2.3](https://openroots.org/licenses/ora/2.3). See [LICENSE](LICENSE).
