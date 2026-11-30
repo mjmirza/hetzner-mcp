@@ -18,6 +18,7 @@ Changelog, and this project follows semantic versioning.
 ### Added
 - Every tool now sets MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) so a client can tell a read from a write and a delete from an additive create. Before, no tool set them, so the spec defaults presented every list and get as a possibly destructive write. The hints sit on top of the cost guard, the confirm requirement, and read-only mode, which are unchanged. The MCP spec says clients must treat annotations as untrusted hints. The tool list grows by those hint objects, to about 11,100 tokens, or about 7,000 with `HETZNER_MCP_TOOLS=lean`.
 - NOTICE, llms.txt, the FAQ, the roadmap, the master checklist, and the README sponsor line now name the OpenRoots Agent License 2.3 (SPDX LicenseRef-OpenRoots-ORA-2.3) that LICENSE carries.
+- `cloud_create_load_balancer` can assign existing Primary IPs when the load balancer is created. Pass `public_net.ipv4` and `public_net.ipv6` as Primary IP ids. Omit either field, or set it to null, and Hetzner allocates that address as before. The fields are refused when `public_interface` is false. The assignment lasts for the life of the load balancer.
 
 ## [0.7.3] - 2026-11-14
 
