@@ -28,7 +28,7 @@ const loadBalancerPublicNet = z
     ipv4: primaryIpId.nullable().optional().describe("IPv4 Primary IP id, or null for a system-managed address."),
     ipv6: primaryIpId.nullable().optional().describe("IPv6 Primary IP id, or null for a system-managed address."),
   })
-  .describe("Existing Primary IP ids. Unassigned, same location, public interface on. Stays assigned for the life of the load balancer. List ids with cloud_list_primary_ips.");
+  .describe("Existing Primary IP ids: unassigned, same location, public interface on. Stays assigned for the load balancer's life. List with cloud_list_primary_ips.");
 
 function publicNetBody(net: { ipv4?: number | null; ipv6?: number | null } | undefined): { ipv4?: number | null; ipv6?: number | null } | undefined {
   if (!net) return undefined;
