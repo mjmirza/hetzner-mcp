@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * hetzner-mcp. Model Context Protocol server for the full Hetzner platform.
- * Cloud, Storage Box, and Robot dedicated servers, with a cost guard and token-efficient
- * responses. Talks over stdio.
+ * Cloud, Storage Box, Inference management on the Storage Box host, and Robot
+ * dedicated servers, with a cost guard and token-efficient responses. Talks over stdio.
  *
  * With no arguments it runs the MCP server (how clients launch it). The setup, doctor,
  * help, and version subcommands provide a guided onboarding and a status check.

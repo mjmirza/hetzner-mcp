@@ -1,5 +1,5 @@
 // Every tool the server exposes, in one place, so the server and the token-budget test match.
-// HETZNER_MCP_TOOLS=lean skips the 27 list shortcuts; cloud_request GET covers the same reads.
+// HETZNER_MCP_TOOLS=lean skips the 30 list shortcuts; cloud_request GET covers the same reads.
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { HetznerConfig } from "../config.js";
 import { registerGenericTools } from "./generic.js";

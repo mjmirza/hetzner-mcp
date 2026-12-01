@@ -11,7 +11,7 @@ The screenshots below are from a real Hetzner account and show exactly where to 
 | Surface | What it manages | Credential | Required |
 |---|---|---|---|
 | Cloud | cloud servers, networks, volumes, firewalls, load balancers, IPs, DNS | one Cloud API token | yes, this is the main one |
-| Storage Box | backup storage boxes | the SAME Cloud API token | optional, uses the Cloud token |
+| Storage Box | backup storage boxes, and Inference management on the same host | the SAME Cloud API token | optional, uses the Cloud token |
 | Robot | dedicated physical servers, vSwitches | a Robot webservice user and password | only if you use dedicated servers |
 
 If you only use Hetzner Cloud, you need just the Cloud API token. Robot is a separate
@@ -38,7 +38,10 @@ create and manage resources, or Read only for a safe look but do not touch token
 ![API Tokens tab and the add button](../assets/setup/04-cloud-api-tokens.png)
 
 Step 5. Click Generate and copy the token immediately. Hetzner shows it once only. Store
-it in your password manager. This single token also works for the Storage Box API.
+it in your password manager. This single token also works for the Storage Box API and for
+the Inference management API on the same host (api.hetzner.com). Hetzner announced that API
+generally available in December 2026 (https://docs.hetzner.cloud/changelog, "New Hetzner
+Inference API"). It manages tokens and lists models. It does not run inference.
 
 ## 2. Robot webservice user (only for dedicated servers)
 

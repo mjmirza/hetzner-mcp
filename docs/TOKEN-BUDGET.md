@@ -5,7 +5,7 @@ token efficient on purpose.
 
 ## Tool surface
 
-- 59 tools total. 3 generic per surface request tools, 27 curated read tools, 24 curated
+- 62 tools total. 3 generic per surface request tools, 30 curated read tools, 24 curated
   write tools, infra_map, infra_audit, spend_history, find_capacity, and 1 contribute tool. Titles and descriptions are
   kept short. infra_map returns a text summary by default and Mermaid only on request.
 - The 24 curated write tools cover create, delete, attach, detach, and assign for servers,
@@ -21,8 +21,10 @@ token efficient on purpose.
   id, name, status, type, and its address. A server or load balancer address lives under
   public_net, so the compact view copies that out as ipv4 and ipv6. A volume keeps its size
   and the server it is attached to, a network keeps its IP range, an image keeps its
-  description and size, and a floating IP keeps its home location. The rest of the payload
-  stays out unless verbose is true.
+  description and size, and a floating IP keeps its home location. An inference model keeps
+  its name, category, and prices. A token type keeps its kind, whether it is available, and
+  its fee. A token keeps its name, type, and created time. The rest of the payload
+  stays out unless verbose is true. Fields are from https://docs.hetzner.cloud/hetzner.spec.json.
 - A hard size cap of 24000 characters, roughly 6000 tokens, is applied to every response,
   with a truncation hint that tells the caller to narrow with an id or a query.
 - verbose true returns the full payload only when the caller actually needs it.

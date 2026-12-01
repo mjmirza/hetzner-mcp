@@ -38,10 +38,13 @@ process.stdout.write(`lean: tools=${lean.length} list=${leanChars} chars (about 
 // Raised by the size of spend_history (about 530 chars) when it was added.
 // Raised again for the annotation object on every tool. Measured at 44403 chars full and 27858 lean.
 // Raised for cloud_create_load_balancer public_net. Measured at 45208 chars full and 28663 lean.
-assert("full tool list stays under 46000 chars", listChars < 46000);
+// Raised for the three inference list shortcuts. They use the same read schema as the other lists,
+// and the descriptions stay one sentence, so the list grows by the tools themselves.
+// Measured at 47163 chars full (about 11800 tokens) and 28677 lean. Lean stays under the old cap.
+assert("full tool list stays under 48000 chars", listChars < 48000);
 assert("lean tool list stays under 28800 chars", leanChars < 28800);
 assert("lean keeps the request, write, map, audit and spend tools", ["cloud_request", "cloud_create_server", "infra_map", "infra_audit", "spend_history"].every((n) => lean.some((t) => t.name === n)));
-assert("lean drops the list shortcuts", !lean.some((t) => t.name === "cloud_list_servers"));
+assert("lean drops the list shortcuts", !lean.some((t) => t.name === "cloud_list_servers" || t.name === "inference_list_models"));
 assert("no tool repeats its name as its title", tools.every((t) => t.title !== t.name));
 assert("every tool still has a description", tools.every((t) => (t.description ?? "").length > 10));
 

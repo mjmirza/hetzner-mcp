@@ -156,10 +156,12 @@ The single most important promise. **Reading and listing are always free, and th
 | Surface | What it manages | Credential needed |
 |---|---|---|
 | Cloud | servers, networks, volumes, firewalls, load balancers, floating and primary IPs, placement groups, SSH keys, images, certificates, and DNS zones | one Cloud API token |
-| Storage Box | backup storage boxes | the same Cloud API token |
+| Storage Box | backup storage boxes, and Inference management (models, token types, tokens) on the same host | the same Cloud API token |
 | Robot | physical dedicated servers and vSwitches | a separate Robot webservice user and password, only if you use dedicated servers |
 
 All three are live tested against a real account. See [docs/ENDPOINT-AUDIT.md](docs/ENDPOINT-AUDIT.md) for the exact, dated, per endpoint results.
+
+Inference management was added to that same host in December 2026 ([changelog](https://docs.hetzner.cloud/changelog), "New Hetzner Inference API"). `inference_list_models`, `inference_list_token_types`, and `inference_list_tokens` are free reads. Pass an id to fetch one. Creating a token is `storagebox_request` POST `/inference_tokens`, and it is billed, so it needs the usual confirm. The key comes back only on that create. This API does not run a model. Inference requests go to inference.hetzner.com, which this server does not call. Paths and fields are from the [Hetzner API spec](https://docs.hetzner.cloud/hetzner.spec.json).
 
 ## See your whole estate on one canvas
 
@@ -260,7 +262,7 @@ A one-line summary sits at the top, for example "12 invoices, all totals check o
 
 Every answer is shaped to cost your AI as few tokens as possible. Lists come back as a compact view. A server or load balancer keeps its public addresses, a volume keeps its size and which server it is on, and nested objects collapse to their name (a server type reads `cx23`, not its full price table). Empty fields are dropped, and JSON is not indented. Pass `verbose: true` whenever you need everything. Measured on a live account, this cut server type lists by 49%, locations by 47%, and images by 40%.
 
-The tool list itself costs tokens in every conversation. Set `HETZNER_MCP_TOOLS=lean` to skip the 27 list shortcuts; `cloud_request` with GET reads the same data, and the tool list drops from about 11,300 to 7,200 tokens. A test in CI fails if the tool list or the common answers grow past their budget.
+The tool list itself costs tokens in every conversation. Set `HETZNER_MCP_TOOLS=lean` to skip the 30 list shortcuts; `cloud_request` or `storagebox_request` with GET reads the same data, and the tool list drops from about 11,800 to 7,200 tokens. A test in CI fails if the tool list or the common answers grow past their budget.
 
 ## Cost safety, the part you actually worry about
 
@@ -270,7 +272,7 @@ A wrong API call should never cost you money you did not intend. This tool is bu
 
 - Every list and get is free on Hetzner. Use them as much as you like.
 - Resources that are free to create, such as SSH keys, networks, firewalls, and placement groups, are created normally.
-- Resources that cost money, such as servers, volumes, load balancers, floating and primary IPs, and storage boxes, are guarded. Billed creation is off until you set `HETZNER_MCP_ALLOW_BILLED=1`, and even then the tool refuses each one unless you pass an explicit confirm, after it fetches and shows you the live hourly and monthly price.
+- Resources that cost money, such as servers, volumes, load balancers, floating and primary IPs, storage boxes, and inference tokens, are guarded. Billed creation is off until you set `HETZNER_MCP_ALLOW_BILLED=1`, and even then the tool refuses each one unless you pass an explicit confirm, after it fetches and shows you the live hourly and monthly price. An inference token's note comes from its token type: `usage_based` has no fee of its own and usage is billed per model, and `subscription` is billed at the fee in that type's prices ([spec](https://docs.hetzner.cloud/hetzner.spec.json)). If that lookup fails, the note says how the two kinds are billed and does not invent a price.
 - Actions that interrupt a running machine, such as power off, reboot, rebuild, or a password reset, also need an explicit confirm.
 - Every write waits for Hetzner to finish the work and tells you if it failed, instead of reporting success while the job is still running.
 - Nothing in the test suite leaves a billed resource running. The whole build is tracked in a cost ledger in [docs/ROADMAP.md](docs/ROADMAP.md), with a target of under five cents total.

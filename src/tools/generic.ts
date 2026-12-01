@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { HetznerConfig, SurfaceName } from "../config.js";
 import { hetznerRequest } from "../http.js";
-import { classifyCost, classifyDestructive, cloudServerPriceNote, normalizeCostPath } from "../cost.js";
+import { classifyCost, classifyDestructive, cloudServerPriceNote, inferenceTokenPriceNote, normalizeCostPath } from "../cost.js";
 import { isWrite, normalizeMethod } from "../security.js";
 import { resultBlocks } from "../format.js";
 import { waitForActions, actionBlocks, anyActionFailed } from "../actions.js";
@@ -28,6 +28,16 @@ interface ToolText {
   isError?: boolean;
 }
 
+/** ID or name of the inference token type on a create body. Anything else is ignored. */
+function inferenceTokenTypeArg(body: unknown): string | undefined {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return undefined;
+  const raw = (body as { inference_token_type?: unknown }).inference_token_type;
+  if (typeof raw === "number" && Number.isFinite(raw)) return String(raw);
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  return trimmed ? trimmed : undefined;
+}
+
 function textResult(value: unknown, isError = false): ToolText {
   const text = typeof value === "string" ? value : JSON.stringify(value);
   return { content: [{ type: "text", text }], isError };
@@ -38,7 +48,7 @@ const CONTRIBUTE_HINT =
 
 const SURFACE_LABEL: Record<SurfaceName, string> = {
   cloud: "Hetzner Cloud (api.hetzner.cloud)",
-  storagebox: "Hetzner Storage Box (api.hetzner.com)",
+  storagebox: "Hetzner Storage Box and Inference (api.hetzner.com)",
   robot: "Hetzner Robot dedicated servers (robot-ws.your-server.de)",
 };
 
@@ -114,10 +124,14 @@ function registerOne(server: McpServer, cfg: HetznerConfig, surface: SurfaceName
             }
             if (args.confirm !== true) {
               let note = "";
-              if (surface === "cloud" && normalizeCostPath(args.path) === "/servers") {
+              const cleanPath = normalizeCostPath(args.path);
+              if (surface === "cloud" && cleanPath === "/servers") {
                 const body = bodyVal as { server_type?: string } | undefined;
                 const priced = await cloudServerPriceNote(cfg, body?.server_type);
                 if (priced) note = " " + priced;
+              }
+              if (surface === "storagebox" && cleanPath === "/inference_tokens") {
+                note = " " + (await inferenceTokenPriceNote(cfg, inferenceTokenTypeArg(bodyVal)));
               }
               return textResult(
                 `COST GUARD. ${cost.reason}. This costs money. Re-run with confirm set to true to proceed.${note}`,

@@ -10,7 +10,11 @@ interface SurfaceDef {
   auth: AuthKind;
 }
 
-/** The three Hetzner API surfaces this MCP covers (verified live 2026-06-07). */
+/**
+ * The three Hetzner API surfaces this MCP covers (Cloud and Robot verified live 2026-06-07).
+ * storagebox is api.hetzner.com. Storage Box and the Inference management API share that host
+ * and the Cloud token. Inference requests themselves are a different host and are not called here.
+ */
 export const SURFACES = {
   cloud: { base: "https://api.hetzner.cloud/v1", auth: "bearer" },
   storagebox: { base: "https://api.hetzner.com/v1", auth: "bearer" },
@@ -20,7 +24,7 @@ export const SURFACES = {
 export type SurfaceName = keyof typeof SURFACES;
 
 export interface HetznerConfig {
-  /** Cloud API token. Also authenticates the Storage Box surface. */
+  /** Cloud API token. Also authenticates Storage Box and Inference on api.hetzner.com. */
   cloudToken: string | undefined;
   /** Why a set token was not used, naming only the variable. */
   cloudTokenError?: string;

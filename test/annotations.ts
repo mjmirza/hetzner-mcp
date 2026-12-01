@@ -27,7 +27,7 @@ interface Listed {
   annotations?: Hints;
 }
 
-/** The 27 list and get shortcuts. Lean mode leaves these out. cloud_request GET covers the same reads. */
+/** The 30 list and get shortcuts. Lean mode leaves these out. cloud_request GET covers the same reads. */
 const LIST_SHORTCUTS = [
   "cloud_list_servers",
   "cloud_list_ssh_keys",
@@ -49,6 +49,9 @@ const LIST_SHORTCUTS = [
   "cloud_get_pricing",
   "storagebox_list",
   "storagebox_list_types",
+  "inference_list_models",
+  "inference_list_token_types",
+  "inference_list_tokens",
   "robot_list_servers",
   "robot_list_ips",
   "robot_list_subnets",
@@ -179,8 +182,8 @@ function check(tools: Listed[], expectAbsent: string[]): void {
 const full = await list({});
 const lean = await list({ HETZNER_MCP_TOOLS: "lean" });
 process.stdout.write(`tools=${full.length} lean=${lean.length}\n`);
-assert("full set is 59 tools", full.length === 59);
-assert("lean set drops the 27 list shortcuts", lean.length === 32);
+assert("full set is 62 tools", full.length === 62);
+assert("lean set drops the 30 list shortcuts", lean.length === 32);
 check(full, []);
 check(lean, LIST_SHORTCUTS);
 

@@ -5,6 +5,12 @@ Changelog, and this project follows semantic versioning.
 
 ## [Unreleased]
 
+### Added
+- Read tools for the Hetzner Inference management API, generally available in December 2026 (https://docs.hetzner.cloud/changelog, "New Hetzner Inference API"). It is served from api.hetzner.com, the same host and Cloud token as Storage Box. `inference_list_models`, `inference_list_token_types`, and `inference_list_tokens` are read-only. Pass an id to fetch one item. `HETZNER_MCP_TOOLS=lean` still skips them. The tool names start with `inference_` so the existing `storagebox_list` names stay as they are. `storagebox_request` is unchanged and now describes that host as Storage Box and Inference.
+- POST `/inference_tokens` is a billed create, so it needs `HETZNER_MCP_ALLOW_BILLED=1` and confirm. The confirm note reads the token type from the spec: kind `usage_based` has no fee of its own and usage is billed per model, and kind `subscription` is billed at the fee in `prices`. When that lookup cannot be resolved, the note says so for both kinds and does not invent a price. DELETE on an inference token stays destructive. Read-only mode (`HETZNER_MCP_READONLY=1`) blocks the create. The key is returned only in the create response (https://docs.hetzner.cloud/hetzner.spec.json). This server does not call inference.hetzner.com.
+- Compact lists keep an inference model's name, category, and prices, a token type's kind, availability, and fees, and a token's name, type, and created time. `verbose: true` still returns the full payload, including a model's icon.
+- The full tool-list budget in test/token-budget.ts moves from 46,000 to 48,000 characters. The three new read tools use the same input schema as the other lists, and their descriptions are one sentence, so the list grows by the tools themselves. Measured at 47,163 characters (about 11,800 tokens). The lean list is unchanged in cap, measured at 28,677 characters (about 7,200 tokens).
+
 ## [0.8.0] - 2026-11-30
 
 ### Fixed

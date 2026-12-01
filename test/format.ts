@@ -172,6 +172,105 @@ const keys = (o: object) => Object.keys(o).sort().join(",");
   assert("robot row drops the subnet table", !JSON.stringify(robot).includes("255.255.255"));
 }
 
+// Inference lists keep the fields you pick a model or a token with, and drop the icon
+// and the nested token-type record. Prices use the shape from the Inference spec.
+{
+  const model = compact({
+    inference_models: [
+      {
+        id: 7,
+        name: "org/example-27b",
+        description: "Example 27B",
+        category: "public",
+        quantization: "BF16",
+        parameter_size: "27B",
+        context_size: 32768,
+        tasks: ["chat", "code"],
+        icon: "PHN2Zy8+" + "x".repeat(400),
+        deprecation: null,
+        prices: {
+          unbatched: {
+            input: { net: "1.0000", gross: "1.1900" },
+            cached: null,
+            output: { net: "2.0000", gross: "2.3800" },
+            hours: null,
+          },
+          batched: { input: null, cached: null, output: null, hours: null },
+        },
+      },
+    ],
+  }).items[0]!;
+  assert("inference model keeps name, category, and size", model.name === "org/example-27b" && model.category === "public" && model.parameter_size === "27B" && model.context_size === 32768);
+  assert(
+    "inference model keeps the priced units and drops null ones",
+    JSON.stringify(model.prices) === '{"unbatched":{"input":{"net":"1.0000","gross":"1.1900"},"output":{"net":"2.0000","gross":"2.3800"}}}',
+  );
+  assert("inference model drops the icon and deprecation", !JSON.stringify(model).includes("PHN2Zy") && !("deprecation" in model) && !("icon" in model));
+  assert(
+    "inference model keys stay the compact set",
+    keys(model) === "category,context_size,description,id,name,parameter_size,prices,quantization,tasks",
+  );
+
+  const tokenType = compact({
+    inference_token_types: [
+      {
+        id: 2,
+        name: "sub",
+        kind: "subscription",
+        description: "Subscription",
+        available: false,
+        deprecation: { announced: "2026-01-01T00:00:00Z", unavailable_after: "2026-06-01T00:00:00Z" },
+        prices: {
+          hourly: { net: "1.0000", gross: "1.1900" },
+          monthly: { net: "1.0000", gross: "1.1900" },
+        },
+      },
+    ],
+  }).items[0]!;
+  assert("inference token type keeps kind, available false, and fees", tokenType.kind === "subscription" && tokenType.available === false && JSON.stringify(tokenType.prices) === '{"hourly":{"net":"1.0000","gross":"1.1900"},"monthly":{"net":"1.0000","gross":"1.1900"}}');
+  assert("inference token type drops deprecation", !JSON.stringify(tokenType).includes("unavailable_after"));
+
+  const token = compact({
+    inference_tokens: [
+      {
+        id: 658676205486081,
+        name: "prod-chatbot",
+        labels: { env: "production" },
+        inference_token_type: {
+          id: 1,
+          name: "usgb",
+          kind: "usage_based",
+          description: "Usage-based",
+          available: true,
+          deprecation: null,
+          prices: { hourly: { net: "0.0000", gross: "0.0000" }, monthly: { net: "0.0000", gross: "0.0000" } },
+        },
+        key_prefix: "hit_a1b2c3d4",
+        cost_cap: { net: "100.00" },
+        usage: { net: "0.0000", gross: "0.0000" },
+        created: "2026-09-14T08:12:33Z",
+      },
+    ],
+  }).items[0]!;
+  assert(
+    "inference token keeps name, type, and created",
+    token.name === "prod-chatbot" && JSON.stringify(token.inference_token_type) === '{"name":"usgb","kind":"usage_based"}' && token.created === "2026-09-14T08:12:33Z",
+  );
+  assert("inference token keeps the key prefix, cap, and usage", token.key_prefix === "hit_a1b2c3d4" && JSON.stringify(token.cost_cap) === '{"net":"100.00"}' && JSON.stringify(token.usage) === '{"net":"0.0000","gross":"0.0000"}');
+  assert("inference token does not dump the nested type", !JSON.stringify(token).includes("Usage-based") && !JSON.stringify(token).includes("hourly"));
+
+  const verboseModel = formatResult(
+    { inference_models: [{ id: 7, name: "org/example-27b", icon: "PHN2Zy8+", deprecation: { announced: "2026-01-01T00:00:00Z" }, prices: { unbatched: { input: { net: "1.0000", gross: "1.1900" } } } }] },
+    true,
+  );
+  assert("verbose inference model still returns the icon", verboseModel.includes("PHN2Zy") && verboseModel.includes("announced"));
+
+  const serverType = compact({
+    server_types: [{ id: 1, name: "cx23", cores: 2, prices: [{ location: "fsn1", price_monthly: { gross: "5.49" } }] }],
+  }).items[0]!;
+  assert("a server type price table stays out of the compact list", serverType.name === "cx23" && !("prices" in serverType) && !JSON.stringify(serverType).includes("5.49"));
+}
+
 // verbose is the escape hatch: the same server still carries prices and reverse DNS.
 {
   const verbose = formatResult(

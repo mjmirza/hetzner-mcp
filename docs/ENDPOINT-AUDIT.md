@@ -153,3 +153,33 @@ The same sources state the constraints. `public_net` is only allowed when the pu
 | Date | Change | Affected here | Status |
 |---|---|---|---|
 | 2026-10-05 | POST /load_balancers accepts public_net.ipv4 and public_net.ipv6 Primary IP ids | cloud_create_load_balancer | Supported. Optional public_net is validated and sent on the create body. A public_net value with public_interface false is refused before the request. The create stays billed and still needs confirm. Covered offline by test/api-shape.ts and test/safety-guards.ts. No billed live create was run. |
+
+## Inference management API (changelog December 2026)
+
+Hetzner made the Inference management API generally available in December 2026
+(https://docs.hetzner.cloud/changelog, "New Hetzner Inference API"). It is served from
+https://api.hetzner.com/v1, the same host and Cloud token as Storage Box. The changelog
+says this API cannot make inference requests. Those go to inference.hetzner.com and are
+not called here.
+
+The paths below are from https://docs.hetzner.cloud/hetzner.spec.json. They have not been
+called live. Cost class follows that spec: reads are free, creating a token can start
+usage billing or a subscription fee, and deleting a token does not itself create a charge.
+
+| Endpoint | Method | Cost | Live result |
+|---|---|---|---|
+| /inference_models | GET | FREE | not called live |
+| /inference_models/{id} | GET | FREE | not called live |
+| /inference_token_types | GET | FREE | not called live |
+| /inference_token_types/{id} | GET | FREE | not called live |
+| /inference_tokens | GET | FREE | not called live |
+| /inference_tokens/{id} | GET | FREE | not called live |
+| /inference_tokens | POST | BILLED | not called live. Guarded offline in test/safety-guards.ts |
+| /inference_tokens/{id} | DELETE | destructive | not called live. Guarded offline in test/safety-guards.ts. The spec says requests already in progress still complete and are billed. |
+
+`name` on a model is the value used as the model in an inference request. A token type's
+`kind` is `usage_based` or `subscription`. `available: false` means no new token can be
+created from that type. The create response includes `key` once, and later reads do not.
+PUT `/inference_tokens/{id}` updates the name, labels, and cost cap. It is not treated as
+a billed create. GET `/inference_tokens/{id}/models` lists the models that token may call.
+`storagebox_request` can call both. There is no separate shortcut for them.

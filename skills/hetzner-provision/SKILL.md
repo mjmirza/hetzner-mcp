@@ -72,6 +72,13 @@ Remind the user that a deleted server cannot be recovered.
   human decision, never automate it without an explicit instruction.
 - Storage boxes are billed. Create with storagebox_request POST /storage_boxes only with
   confirm true and a shown price.
+- Inference tokens are billed too. They live on the same host. List models, token types, and
+  tokens with inference_list_models, inference_list_token_types, and inference_list_tokens.
+  Create with storagebox_request POST /inference_tokens only with confirm true. The confirm
+  note says whether that token type is usage_based (no fee of its own, usage billed per
+  model) or subscription (the fee on the type). The key is returned only on create. This API
+  does not run a model. Hetzner announced it in December 2026
+  (https://docs.hetzner.cloud/changelog, "New Hetzner Inference API").
 
 ## What good looks like
 

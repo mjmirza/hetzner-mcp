@@ -41,6 +41,11 @@ const READS: ReadDef[] = [
   { surface: "cloud", name: "cloud_get_pricing", path: "/pricing", desc: "Get full pricing for the account currency", paginated: false },
   { surface: "storagebox", name: "storagebox_list", path: "/storage_boxes", desc: "List storage boxes", paginated: true },
   { surface: "storagebox", name: "storagebox_list_types", path: "/storage_box_types", desc: "List storage box types", paginated: true },
+  // Inference management is on api.hetzner.com, same host and token as Storage Box.
+  // Names start with inference_ so they stay distinct from storagebox_list. Lean mode skips this whole table.
+  { surface: "storagebox", name: "inference_list_models", path: "/inference_models", desc: "List inference models and prices. Does not run inference", paginated: true },
+  { surface: "storagebox", name: "inference_list_token_types", path: "/inference_token_types", desc: "List inference token types. A type with available false cannot create new tokens", paginated: true },
+  { surface: "storagebox", name: "inference_list_tokens", path: "/inference_tokens", desc: "List inference tokens", paginated: true },
   { surface: "robot", name: "robot_list_servers", path: "/server", desc: "List dedicated servers", paginated: false },
   { surface: "robot", name: "robot_list_ips", path: "/ip", desc: "List single IPs", paginated: false },
   { surface: "robot", name: "robot_list_subnets", path: "/subnet", desc: "List subnets", paginated: false },

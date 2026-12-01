@@ -286,5 +286,153 @@ assert("encoded ?, # and % in a path are refused", refusedEncoded === 5);
   globalThis.fetch = realFetch;
 }
 
+// Inference tokens (Hetzner management API, December 2026). POST /inference_tokens is billed.
+// DELETE stays destructive. Read-only mode blocks the create before any request.
+{
+  assert("POST /inference_tokens is billed", classifyCost("storagebox", "POST", "/inference_tokens").billed);
+  assert("POST /inference_tokens spelled oddly is still billed", classifyCost("storagebox", "POST", "/./inference_tokens/").billed);
+  assert("GET /inference_tokens is not billed", !classifyCost("storagebox", "GET", "/inference_tokens").billed);
+  assert("PUT /inference_tokens/1 is not a billed create", !classifyCost("storagebox", "PUT", "/inference_tokens/1").billed);
+  assert("DELETE /inference_tokens/1 is not billed", !classifyCost("storagebox", "DELETE", "/inference_tokens/1").billed);
+  assert("DELETE /inference_tokens/1 is destructive", classifyDestructive("DELETE", "/inference_tokens/1").destructive);
+  assert("GET /inference_models is not destructive", !classifyDestructive("GET", "/inference_models").destructive);
+
+  const realFetch = globalThis.fetch;
+  const calls: Array<{ url: string; method: string; body?: string }> = [];
+  const arm = (handler: (url: string, method: string) => Response | Promise<Response>) => {
+    calls.length = 0;
+    globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      calls.push({ url: String(url), method, body: typeof init?.body === "string" ? init.body : undefined });
+      return handler(String(url), method);
+    }) as typeof fetch;
+  };
+  const call = async (env: NodeJS.ProcessEnv, name: string, args: Record<string, unknown>) => {
+    const server = new McpServer({ name: "hetzner-mcp", version: "test" });
+    registerAllTools(server, loadConfig(env), {});
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "t", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    try {
+      const r = (await client.callTool({ name, arguments: args })) as { content: Array<{ text: string }>; isError?: boolean };
+      return { text: r.content.map((c) => c.text).join("\n"), isError: !!r.isError };
+    } finally {
+      await client.close();
+    }
+  };
+  const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+  const usageType = {
+    inference_token_types: [
+      {
+        id: 1,
+        name: "usgb",
+        kind: "usage_based",
+        available: true,
+        prices: { hourly: { net: "0.0000", gross: "0.0000" }, monthly: { net: "0.0000", gross: "0.0000" } },
+      },
+    ],
+  };
+  const subType = {
+    inference_token_type: {
+      id: 2,
+      name: "sub",
+      kind: "subscription",
+      available: true,
+      prices: { hourly: { net: "1.0000", gross: "1.1900" }, monthly: { net: "1.0000", gross: "1.1900" } },
+    },
+  };
+  const billed = { HETZNER_CLOUD_TOKEN: "goodtoken", HETZNER_MCP_ALLOW_BILLED: "1" };
+  const create = { method: "POST", path: "/inference_tokens", body: { name: "prod-chatbot", inference_token_type: "usgb" } };
+
+  arm(() => json({}));
+  const readonly = await call({ ...billed, HETZNER_MCP_READONLY: "1" }, "storagebox_request", { ...create, confirm: true });
+  assert("read-only mode blocks inference token create", readonly.isError && calls.length === 0 && readonly.text.includes("read-only"));
+
+  const blocked = await call({ HETZNER_CLOUD_TOKEN: "goodtoken" }, "storagebox_request", create);
+  assert("inference token create stays behind the billed opt-in", blocked.isError && calls.length === 0 && blocked.text.includes("Blocked"));
+
+  arm((url) => (url.includes("/inference_token_types") ? json(usageType) : json({})));
+  const unconfirmed = await call(billed, "storagebox_request", create);
+  assert(
+    "usage_based confirm names the kind and does not quote the zero fee",
+    unconfirmed.isError && unconfirmed.text.includes("COST GUARD") && unconfirmed.text.includes("usage_based") && unconfirmed.text.includes("no fee of its own") && !unconfirmed.text.includes("0.0000"),
+  );
+  assert("usage_based confirm does not create the token", calls.length === 1 && calls[0]?.method === "GET" && calls[0]?.url.includes("/inference_token_types"));
+
+  arm((url) => (url.includes("/inference_token_types/2") ? json(subType) : json({})));
+  const subscription = await call(billed, "storagebox_request", { ...create, body: { name: "prod-chatbot", inference_token_type: "2" } });
+  assert(
+    "subscription confirm quotes the listed fee",
+    subscription.isError && subscription.text.includes("subscription") && subscription.text.includes("1.1900") && calls.length === 1 && calls[0]?.url.endsWith("/inference_token_types/2"),
+  );
+
+  arm(() => { throw new Error("offline"); });
+  const offline = await call(billed, "storagebox_request", create);
+  assert(
+    "a failed token-type lookup explains both kinds and invents no price",
+    offline.isError && offline.text.includes("could not be resolved") && offline.text.includes("usage_based") && offline.text.includes("subscription") && !/\d+\.\d+/.test(offline.text),
+  );
+  assert("a failed lookup does not create the token", calls.every((c) => c.method === "GET"));
+
+  arm(() => json({}));
+  const missing = await call(billed, "storagebox_request", { method: "POST", path: "/inference_tokens", body: { name: "prod-chatbot" } });
+  assert("a create with no token type explains billing without a lookup", missing.isError && missing.text.includes("could not be resolved") && calls.length === 0);
+
+  const createdKey = "hit_onceonly";
+  arm(() => json({ inference_token: { id: 9, name: "prod-chatbot" }, key: createdKey }, 201));
+  const created = await call(billed, "storagebox_request", { ...create, confirm: true });
+  const sent = calls[0] ? (JSON.parse(calls[0].body ?? "{}") as { name?: string; inference_token_type?: string }) : {};
+  assert(
+    "confirmed create posts the token and returns the one-time key",
+    created.isError === false && calls.length === 1 && calls[0]?.method === "POST" && calls[0]?.url.endsWith("/inference_tokens") && sent.name === "prod-chatbot" && sent.inference_token_type === "usgb" && created.text.includes(createdKey),
+  );
+
+  arm(() => json({}));
+  const deleted = await call(billed, "storagebox_request", { method: "DELETE", path: "/inference_tokens/9" });
+  assert("deleting an inference token needs confirm and does not send", deleted.isError && deleted.text.includes("DESTRUCTIVE GUARD") && calls.length === 0);
+
+  arm(() => new Response(null, { status: 204 }));
+  const deletedOk = await call(billed, "storagebox_request", { method: "DELETE", path: "/inference_tokens/9", confirm: true });
+  assert("confirmed delete of an inference token is sent", deletedOk.isError === false && calls.length === 1 && calls[0]?.method === "DELETE" && calls[0]?.url.endsWith("/inference_tokens/9"));
+
+  const modelBody = {
+    inference_models: [
+      {
+        id: 7,
+        name: "org/example-27b",
+        description: "Example 27B",
+        category: "public",
+        icon: "PHN2Zy8+",
+        prices: { unbatched: { input: { net: "1.0000", gross: "1.1900" }, output: null }, batched: { input: null } },
+      },
+    ],
+    meta: { pagination: { page: 1, next_page: null } },
+  };
+  arm((url) => json(url.includes("/inference_models/") ? { inference_model: modelBody.inference_models[0] } : modelBody));
+  const listed = await call({ HETZNER_CLOUD_TOKEN: "goodtoken" }, "inference_list_models", {});
+  assert(
+    "inference_list_models reads the collection and compacts it",
+    listed.isError === false && calls[0]?.method === "GET" && calls[0]?.url.startsWith("https://api.hetzner.com/v1/inference_models?") && calls[0]?.url.includes("per_page=50") && listed.text.includes("org/example-27b") && listed.text.includes("public") && !listed.text.includes("PHN2Zy"),
+  );
+  const one = await call({ HETZNER_CLOUD_TOKEN: "goodtoken" }, "inference_list_models", { id: "7" });
+  assert("inference_list_models with an id fetches one model", one.isError === false && calls.at(-1)?.url === "https://api.hetzner.com/v1/inference_models/7");
+
+  arm(() => json({ inference_token_types: [{ id: 1, name: "usgb", kind: "usage_based", description: "Usage-based", available: true, prices: null }] }));
+  const types = await call({ HETZNER_CLOUD_TOKEN: "goodtoken" }, "inference_list_token_types", {});
+  assert(
+    "inference_list_token_types reads token types",
+    types.isError === false && calls[0]?.url.startsWith("https://api.hetzner.com/v1/inference_token_types?") && types.text.includes("usage_based"),
+  );
+
+  arm(() => json({ inference_tokens: [{ id: 9, name: "prod-chatbot", created: "2026-09-14T08:12:33Z", inference_token_type: { name: "usgb", kind: "usage_based", available: true } }] }));
+  const tokens = await call({ HETZNER_CLOUD_TOKEN: "goodtoken" }, "inference_list_tokens", {});
+  assert(
+    "inference_list_tokens reads tokens",
+    tokens.isError === false && calls[0]?.url.startsWith("https://api.hetzner.com/v1/inference_tokens?") && tokens.text.includes("prod-chatbot") && tokens.text.includes("2026-09-14T08:12:33Z"),
+  );
+
+  globalThis.fetch = realFetch;
+}
+
 process.stdout.write(`\n${passed}/${total} safety-guard checks passed\n`);
 if (passed !== total) process.exitCode = 1;

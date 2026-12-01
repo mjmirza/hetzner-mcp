@@ -11,9 +11,10 @@ const MAX_CHARS = 24000;
 const TEXT_FIELDS = new Set(["name", "description", "server_name"]);
 
 /**
- * Fields worth keeping in a compact list view across Cloud, Storage Box, and Robot.
+ * Fields worth keeping in a compact list view across Cloud, Storage Box, Inference, and Robot.
  * Addresses, sizes, and names that Hetzner nests (public_net, home_location) are copied
- * in projectItem. Everything else stays behind verbose:true.
+ * in projectItem. Inference models, token types, and tokens add their own fields there.
+ * Everything else stays behind verbose:true.
  */
 const COMPACT_FIELDS = [
   "id",
@@ -84,7 +85,96 @@ function projectItem(item: unknown): unknown {
     const home = flatten(inner.home_location, "location");
     if (home !== undefined) picked.location = home;
   }
+  // Inference objects. Prices stay, because that is what the list is for. Icons and the
+  // nested token-type record do not. verbose:true still returns those.
+  if (isInferenceModel(inner)) projectInferenceModel(picked, inner);
+  else if (isInferenceTokenType(inner)) projectInferenceTokenType(picked, inner);
+  else if (isInferenceToken(inner)) projectInferenceToken(picked, inner);
   return Object.keys(picked).length > 0 ? picked : inner;
+}
+
+function isInferenceModel(inner: Record<string, unknown>): boolean {
+  const prices = inner.prices;
+  if (!prices || typeof prices !== "object" || Array.isArray(prices)) return false;
+  const p = prices as Record<string, unknown>;
+  return ("unbatched" in p || "batched" in p) && !("hourly" in p);
+}
+
+function isInferenceTokenType(inner: Record<string, unknown>): boolean {
+  return (inner.kind === "usage_based" || inner.kind === "subscription") && typeof inner.available === "boolean";
+}
+
+function isInferenceToken(inner: Record<string, unknown>): boolean {
+  const t = inner.inference_token_type;
+  return !!t && typeof t === "object" && !Array.isArray(t);
+}
+
+function copyPlain(picked: Record<string, unknown>, inner: Record<string, unknown>, key: string): void {
+  const v = inner[key];
+  if (v === null || v === undefined || v === "") return;
+  if (Array.isArray(v)) {
+    if (v.length) picked[key] = v;
+    return;
+  }
+  if (typeof v === "object") return;
+  picked[key] = v;
+}
+
+/** net and gross strings. Null units are omitted so a model with no batched price stays short. */
+function pricePair(v: unknown): { net: string; gross: string } | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  if (typeof o.net !== "string" || o.net === "" || typeof o.gross !== "string" || o.gross === "") return undefined;
+  return { net: o.net, gross: o.gross };
+}
+
+function pricedUnits(v: unknown, keys: string[]): Record<string, { net: string; gross: string }> | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  const out: Record<string, { net: string; gross: string }> = {};
+  for (const k of keys) {
+    const pair = pricePair(o[k]);
+    if (pair) out[k] = pair;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+function projectInferenceModel(picked: Record<string, unknown>, inner: Record<string, unknown>): void {
+  for (const key of ["category", "quantization", "parameter_size", "context_size", "tasks"]) copyPlain(picked, inner, key);
+  const prices = inner.prices as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  const unbatched = pricedUnits(prices.unbatched, ["input", "cached", "output", "hours"]);
+  const batched = pricedUnits(prices.batched, ["input", "cached", "output", "hours"]);
+  if (unbatched) out.unbatched = unbatched;
+  if (batched) out.batched = batched;
+  if (Object.keys(out).length) picked.prices = out;
+}
+
+function projectInferenceTokenType(picked: Record<string, unknown>, inner: Record<string, unknown>): void {
+  picked.kind = inner.kind;
+  picked.available = inner.available;
+  const fees = pricedUnits(inner.prices, ["hourly", "monthly"]);
+  if (fees) picked.prices = fees;
+}
+
+function projectInferenceToken(picked: Record<string, unknown>, inner: Record<string, unknown>): void {
+  const t = inner.inference_token_type as Record<string, unknown>;
+  const slim: Record<string, unknown> = {};
+  if (typeof t.name === "string" && t.name) slim.name = t.name;
+  if (t.kind === "usage_based" || t.kind === "subscription") slim.kind = t.kind;
+  if (Object.keys(slim).length) picked.inference_token_type = slim;
+  copyPlain(picked, inner, "key_prefix");
+  const cap = pricePair(inner.cost_cap) ?? netOnly(inner.cost_cap);
+  if (cap) picked.cost_cap = cap;
+  const usage = pricePair(inner.usage);
+  if (usage) picked.usage = usage;
+}
+
+/** cost_cap has net only. usage has net and gross, so pricePair covers it. */
+function netOnly(v: unknown): { net: string } | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const net = (v as Record<string, unknown>).net;
+  return typeof net === "string" && net !== "" ? { net } : undefined;
 }
 
 /** The ip string on a public_net address object, or nothing when it is missing or null. */

@@ -17,7 +17,8 @@ const BILLED_CREATE: Record<SurfaceName, RegExp[]> = {
     /^\/floating_ips\/?$/i,
     /^\/primary_ips\/?$/i,
   ],
-  storagebox: [/^\/storage_boxes\/?$/i],
+  // Inference tokens share this host. Creating one can start usage billing or a subscription fee.
+  storagebox: [/^\/storage_boxes\/?$/i, /^\/inference_tokens\/?$/i],
   robot: [/^\/order\//i],
 };
 
@@ -115,7 +116,9 @@ export function classifyCost(surface: SurfaceName, method: string, path: string)
   if (m !== "POST" && m !== "PUT") return { billed: false };
   const cleanPath = normalizeCostPath(path);
   for (const re of BILLED_CREATE[surface] ?? []) {
-    if (re.test(cleanPath)) return { billed: true, reason: `${m} ${shown(path)} creates a billed ${surface} resource` };
+    if (!re.test(cleanPath)) continue;
+    const kind = cleanPath === "/inference_tokens" ? "inference token" : `${surface} resource`;
+    return { billed: true, reason: `${m} ${shown(path)} creates a billed ${kind}` };
   }
   if (surface === "storagebox" && BILLED_STORAGEBOX_ACTIONS.test(cleanPath)) {
     return { billed: true, reason: `${m} ${shown(path)} changes the Storage Box plan and its price` };
@@ -183,5 +186,71 @@ export async function cloudServerPriceNote(
     return `Estimated price for ${serverType}: about ${hourly ?? "?"} EUR per hour, ${monthly ?? "?"} EUR per month (gross, ${p.location ?? "first location"}).`;
   } catch {
     return undefined;
+  }
+}
+
+interface TokenFee {
+  gross?: string;
+}
+
+interface InferenceTokenTypeView {
+  name?: string;
+  kind?: string;
+  prices?: { hourly?: TokenFee; monthly?: TokenFee } | null;
+}
+
+const UNRESOLVED_TOKEN_PRICE =
+  "The price could not be resolved. A usage_based token has no fee of its own and usage is billed per model. A subscription token is billed at the fee on its type.";
+
+function tokenTypeBillingNote(t: InferenceTokenTypeView): string {
+  const name = oneLine(typeof t.name === "string" && t.name ? t.name : "this type", 80);
+  if (t.kind === "usage_based") {
+    return `Token type ${name} is usage_based. It has no fee of its own. Usage is billed per model.`;
+  }
+  if (t.kind === "subscription") {
+    const hourly = t.prices?.hourly?.gross;
+    const monthly = t.prices?.monthly?.gross;
+    if (typeof hourly === "string" && hourly && typeof monthly === "string" && monthly) {
+      return `Token type ${name} is subscription. Listed fee ${hourly} per hour and ${monthly} per month (gross, account currency).`;
+    }
+    return `Token type ${name} is subscription. It has a fee of its own, but no price is listed in the account currency.`;
+  }
+  return UNRESOLVED_TOKEN_PRICE;
+}
+
+async function fetchTokenType(cfg: HetznerConfig, idOrName: string): Promise<InferenceTokenTypeView | undefined> {
+  if (/^[0-9]+$/.test(idOrName)) {
+    try {
+      const one = (await hetznerRequest(cfg, {
+        surface: "storagebox",
+        path: `/inference_token_types/${encodeURIComponent(idOrName)}`,
+      })) as { inference_token_type?: InferenceTokenTypeView };
+      if (one?.inference_token_type && typeof one.inference_token_type === "object") return one.inference_token_type;
+    } catch {
+      // A numeric value can also be a name. Fall through to the name filter.
+    }
+  }
+  const list = (await hetznerRequest(cfg, {
+    surface: "storagebox",
+    path: "/inference_token_types",
+    query: { name: idOrName, per_page: 50 },
+  })) as { inference_token_types?: InferenceTokenTypeView[] };
+  const rows = Array.isArray(list?.inference_token_types) ? list.inference_token_types : [];
+  return rows.find((row) => row?.name === idOrName);
+}
+
+/**
+ * Confirm note for POST /inference_tokens. Reads the token type and says how that kind is
+ * billed. A usage_based type has no fee of its own, so this does not quote its zero prices
+ * as the cost. When the type or its fee cannot be read, the note says so and invents nothing.
+ */
+export async function inferenceTokenPriceNote(cfg: HetznerConfig, tokenType: string | undefined): Promise<string> {
+  if (!tokenType) return UNRESOLVED_TOKEN_PRICE;
+  try {
+    const found = await fetchTokenType(cfg, tokenType);
+    if (!found) return UNRESOLVED_TOKEN_PRICE;
+    return tokenTypeBillingNote(found);
+  } catch {
+    return UNRESOLVED_TOKEN_PRICE;
   }
 }

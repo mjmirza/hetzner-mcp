@@ -2,14 +2,19 @@
 
 > An enterprise-grade Model Context Protocol server for the full Hetzner platform. It lets an
 > AI assistant manage Hetzner Cloud (servers, networks, volumes, firewalls, load balancers,
-> IPs, DNS), Storage Boxes, and Robot dedicated servers, with a hard cost guard, a destructive
+> IPs, DNS), Storage Boxes, Inference management on the same host, and Robot dedicated
+> servers, with a hard cost guard, a destructive
 > guard, secret redaction, SSRF-safe requests, and token-efficient responses. There is no
 > official Hetzner MCP. This is a tested, community-built one.
 
 ## What it does
-- Three surfaces from one server. Cloud (api.hetzner.cloud), Storage Box (api.hetzner.com),
-  Robot dedicated servers (robot-ws.your-server.de). DNS is part of the Cloud API.
-- 59 tools. 3 generic per-surface request tools for complete coverage, 27 curated read tools,
+- Three surfaces from one server. Cloud (api.hetzner.cloud), Storage Box and Inference
+  management (api.hetzner.com), Robot dedicated servers (robot-ws.your-server.de). DNS is part
+  of the Cloud API. The Inference management API was announced generally available in December
+  2026 (https://docs.hetzner.cloud/changelog, "New Hetzner Inference API"). It does not run
+  inference. That is inference.hetzner.com, which this server does not call. Paths are from
+  https://docs.hetzner.cloud/hetzner.spec.json.
+- 62 tools. 3 generic per-surface request tools for complete coverage, 30 curated read tools,
   24 guarded write tools, infra_map (estate map with cost, risks and savings), infra_audit,
   spend_history (monthly spend estimates checked against added invoices), find_capacity
   (what can be ordered now, where), and 1 contribution tool.
