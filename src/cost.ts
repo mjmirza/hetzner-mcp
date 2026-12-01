@@ -34,11 +34,14 @@ const BILLED_ACTIONS =
   /\/(actions)\/(create_image|change_type|enable_backups?|resize|attach_iso|request_console)\/?$/i;
 
 /**
- * Free actions that still need an explicit confirm because they interrupt service or
- * rotate credentials. DELETE is always treated as destructive by callers.
+ * Free actions that still need an explicit confirm because they interrupt service,
+ * rotate credentials, or change what a firewall allows on a running server.
+ * set_rules overwrites the rules in place, including with an empty list.
+ * apply_to_resources and remove_from_resources change which servers those rules cover.
+ * DELETE is always treated as destructive by callers.
  */
 const DESTRUCTIVE_FREE_ACTIONS =
-  /\/(actions)\/(poweroff|shutdown|reboot|reset|rebuild|reset_password|enable_rescue|disable_backup|detach|unassign|detach_from_network|disable_public_interface|remove_target|delete_service|delete_route|delete_subnet|import_zonefile|set_records|remove_records|change_primary_nameservers|rollback_snapshot|disable_snapshot_plan|reset_subaccount_password|change_home_directory|update_access_settings)\/?$/i;
+  /\/(actions)\/(poweroff|shutdown|reboot|reset|rebuild|reset_password|enable_rescue|disable_backup|detach|unassign|detach_from_network|disable_public_interface|remove_target|delete_service|delete_route|delete_subnet|set_rules|apply_to_resources|remove_from_resources|import_zonefile|set_records|remove_records|change_primary_nameservers|rollback_snapshot|disable_snapshot_plan|reset_subaccount_password|change_home_directory|update_access_settings)\/?$/i;
 
 /**
  * Robot calls that reset, cancel, reinstall or reroute a dedicated server or its addresses.
@@ -61,6 +64,9 @@ const DESTRUCTIVE_REASON: Record<string, string> = {
   disable_backup: "deletes all existing automatic backups of this server",
   detach: "disconnects the volume from its server, which can break a running workload",
   unassign: "takes the IP address off its server, which cuts traffic to that address",
+  set_rules: "replaces the firewall rules, and the new rules apply at once",
+  apply_to_resources: "applies this firewall to servers, which can cut traffic that was reaching them",
+  remove_from_resources: "takes this firewall off servers, so their public ports are no longer filtered by it",
   rollback_snapshot: "overwrites the current Storage Box contents with the snapshot",
   import_zonefile: "replaces the DNS records of the zone",
   set_records: "replaces the records of this DNS record set",
@@ -127,8 +133,9 @@ export function classifyCost(surface: SurfaceName, method: string, path: string)
 }
 
 /**
- * True for DELETE and for free Cloud actions that can take a machine down or rotate
- * root credentials. Billed actions are handled separately by classifyCost.
+ * True for DELETE and for free Cloud actions that can take a machine down, change
+ * what a firewall allows, or rotate root credentials. Billed actions are handled
+ * separately by classifyCost.
  */
 export function classifyDestructive(method: string, path: string, body?: unknown): DestructiveDecision {
   const m = method.toUpperCase();
@@ -146,6 +153,18 @@ export function classifyDestructive(method: string, path: string, body?: unknown
       destructive: true,
       reason: `${m} ${shown(path)} ${DESTRUCTIVE_REASON[action] ?? "can interrupt service, lose data, or rotate credentials"}`,
     };
+  }
+  // Creating a firewall and attaching it in the same call applies the rules immediately.
+  // A firewall with no targets does not. The spec calls this field apply_to.
+  if (m === "POST" && cleanPath === "/firewalls") {
+    const b = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+    const targets = b.apply_to;
+    if (Array.isArray(targets) && targets.length > 0) {
+      return {
+        destructive: true,
+        reason: `${m} ${shown(path)} applies the new firewall to resources, which can cut traffic to a running server`,
+      };
+    }
   }
   // Turning delete or rebuild protection off removes a safety net. Turning it on is harmless.
   if (m === "POST" && /\/actions\/change_protection$/.test(cleanPath)) {

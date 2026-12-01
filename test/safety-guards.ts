@@ -124,6 +124,57 @@ assert("request layer refuses '.' segments outright", rejected === 4);
 let accepted = true;
 try { normalizePath("/servers/1.2/metrics"); normalizePath("/zones/example.com"); } catch { accepted = false; }
 assert("dots inside a segment are still allowed (zone names, ids)", accepted);
+// Firewall actions change what reaches a running server at once. The Cloud spec says
+// set_rules overwrites the existing rules, including with an empty list.
+for (const action of ["set_rules", "apply_to_resources", "remove_from_resources"]) {
+  const decision = classifyDestructive("POST", `/firewalls/9/actions/${action}`);
+  assert(`firewall ${action} needs confirm`, decision.destructive);
+  assert(`firewall ${action} names the effect`, !!decision.reason && !/can interrupt service/.test(decision.reason));
+}
+assert("firewall set_rules spelled oddly still needs confirm", classifyDestructive("POST", "/firewalls/9//actions/SET_RULES/").destructive);
+assert("creating a firewall with no targets does not need confirm", !classifyDestructive("POST", "/firewalls", { name: "web" }).destructive);
+assert("creating a firewall with an empty apply_to does not need confirm", !classifyDestructive("POST", "/firewalls", { name: "web", apply_to: [] }).destructive);
+assert(
+  "creating a firewall that applies to a server needs confirm",
+  classifyDestructive("POST", "/firewalls", { name: "web", apply_to: [{ type: "server", server: { id: 1 } }] }).destructive,
+);
+assert("add_service on a load balancer still does not need confirm", !classifyDestructive("POST", "/load_balancers/1/actions/add_service").destructive);
+
+{
+  const savedFetch = globalThis.fetch;
+  const calls: Array<{ url: string; method: string; body?: string }> = [];
+  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(url), method: init?.method ?? "GET", body: typeof init?.body === "string" ? init.body : undefined });
+    return new Response("{}", { status: 201 });
+  }) as typeof fetch;
+  const call = async (name: string, args: Record<string, unknown>) => {
+    calls.length = 0;
+    const server = new McpServer({ name: "hetzner-mcp", version: "test" });
+    registerAllTools(server, loadConfig({ HETZNER_CLOUD_TOKEN: "goodtoken" }), {});
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "fw", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const r = (await client.callTool({ name, arguments: args })) as { content: Array<{ text: string }>; isError?: boolean };
+    await client.close();
+    return { text: r.content.map((c) => c.text).join("\n"), isError: !!r.isError };
+  };
+  const target = [{ type: "server", server: { id: 1 } }];
+  const bare = await call("cloud_create_firewall", { name: "web" });
+  assert("firewall create without apply_to is sent", !bare.isError && calls.length === 1 && calls[0]?.method === "POST" && calls[0]?.url.endsWith("/firewalls"));
+  const applied = await call("cloud_create_firewall", { name: "web", apply_to: target });
+  assert("firewall create with apply_to is refused without confirm and not sent", applied.isError && calls.length === 0 && /DESTRUCTIVE GUARD/.test(applied.text) && /cut traffic/.test(applied.text));
+  const appliedOk = await call("cloud_create_firewall", { name: "web", apply_to: target, confirm: true });
+  const appliedBody = JSON.parse(calls[0]?.body ?? "{}") as { apply_to?: unknown };
+  assert("firewall create with apply_to and confirm is sent", !appliedOk.isError && calls.length === 1 && Array.isArray(appliedBody.apply_to));
+  const rules = await call("cloud_request", { method: "POST", path: "/firewalls/9/actions/set_rules", body: { rules: [] } });
+  assert("set_rules is refused without confirm and not sent", rules.isError && calls.length === 0 && /DESTRUCTIVE GUARD/.test(rules.text) && /replaces the firewall rules/.test(rules.text));
+  const rulesOk = await call("cloud_request", { method: "POST", path: "/firewalls/9/actions/set_rules", body: { rules: [] }, confirm: true });
+  assert("set_rules with confirm is sent", !rulesOk.isError && calls.length === 1 && calls[0]?.url.endsWith("/firewalls/9/actions/set_rules"));
+  const off = await call("cloud_request", { method: "POST", path: "/firewalls/9/actions/remove_from_resources", body: { remove_from: target } });
+  assert("remove_from_resources is refused without confirm and not sent", off.isError && calls.length === 0 && /DESTRUCTIVE GUARD/.test(off.text));
+  globalThis.fetch = savedFetch;
+}
+
 assert("volume detach needs confirm", classifyDestructive("POST", "/volumes/1/actions/detach").destructive);
 assert("floating IP unassign needs confirm", classifyDestructive("POST", "/floating_ips/1/actions/unassign").destructive);
 assert("primary IP unassign needs confirm", classifyDestructive("POST", "/primary_ips/1/actions/unassign").destructive);

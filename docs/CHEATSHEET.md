@@ -45,6 +45,8 @@ robot_list_rdns. Plus contribute_or_report.
 
 Every tool also carries an MCP annotation (read-only, additive or destructive) so a client knows what to confirm. Creating a firewall with `apply_to` and assigning a floating IP count as destructive, because both can cut traffic to a running server.
 
+`cloud_request` also requires confirm for `set_rules`, `apply_to_resources`, and `remove_from_resources`. `cloud_create_firewall` requires confirm only when `apply_to` is set.
+
 A load balancer can reuse Primary IPs you already own. Pass their ids in `public_net.ipv4` and `public_net.ipv6` on `cloud_create_load_balancer`.
 
 ## How it compares to other Hetzner MCP servers

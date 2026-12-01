@@ -271,7 +271,7 @@ A wrong API call should never cost you money you did not intend. This tool is bu
 - Every list and get is free on Hetzner. Use them as much as you like.
 - Resources that are free to create, such as SSH keys, networks, firewalls, and placement groups, are created normally.
 - Resources that cost money, such as servers, volumes, load balancers, floating and primary IPs, and storage boxes, are guarded. Billed creation is off until you set `HETZNER_MCP_ALLOW_BILLED=1`, and even then the tool refuses each one unless you pass an explicit confirm, after it fetches and shows you the live hourly and monthly price.
-- Actions that interrupt a running machine, such as power off, reboot, rebuild, or a password reset, also need an explicit confirm.
+- Actions that interrupt a running machine, such as power off, reboot, rebuild, or a password reset, also need an explicit confirm. So does replacing a firewall's rules, or applying or removing that firewall on a server. The new rules take effect at once. Creating a firewall that is not applied to anything stays free.
 - Every write waits for Hetzner to finish the work and tells you if it failed, instead of reporting success while the job is still running.
 - Nothing in the test suite leaves a billed resource running. The whole build is tracked in a cost ledger in [docs/ROADMAP.md](docs/ROADMAP.md), with a target of under five cents total.
 - Each tool also sets an MCP annotation so a client can tell a read from a write and a delete from a create. The annotation is a hint on top of the guards above, not a replacement. The MCP spec says clients must treat annotations as untrusted.

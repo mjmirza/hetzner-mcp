@@ -5,6 +5,9 @@ Changelog, and this project follows semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+- Replacing a firewall's rules, or applying or removing that firewall on a server, now needs confirm. `POST /firewalls/{id}/actions/set_rules` overwrites the live rules, including with an empty list, and `apply_to_resources` and `remove_from_resources` change which servers those rules cover. `cloud_create_firewall` needs confirm only when `apply_to` is set. Creating a firewall that is not applied to anything stays free.
+
 ## [0.8.0] - 2026-11-30
 
 ### Fixed

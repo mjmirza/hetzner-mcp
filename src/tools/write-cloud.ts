@@ -165,14 +165,15 @@ export function registerCloudWriteTools(server: McpServer, cfg: HetznerConfig): 
       // With apply_to it changes what reaches a running server at once, so a host should ask first.
       annotations: destructive,
       title: "Create a firewall",
-      description: "Create a firewall with rules. Free.",
+      description: "Create a firewall with rules. Free. confirm true is required when apply_to is set.",
       inputSchema: {
         name: z.string().min(1).describe("Firewall name."),
         rules: z.array(z.record(z.string(), z.unknown())).optional().describe("Rule objects: direction, protocol, port, source_ips or destination_ips."),
         apply_to: z.array(z.record(z.string(), z.unknown())).optional().describe("Resources to apply the firewall to on creation."),
+        confirm: z.boolean().optional().describe("Required when apply_to is set."),
       },
     },
-    async (a) => guarded(cfg, { method: "POST", path: "/firewalls", label: `Creating firewall ${a.name}`, body: clean({ name: a.name, rules: a.rules, apply_to: a.apply_to }) }),
+    async (a) => guarded(cfg, { method: "POST", path: "/firewalls", label: `Creating firewall ${a.name}`, confirm: a.confirm, body: clean({ name: a.name, rules: a.rules, apply_to: a.apply_to }) }),
   );
   server.registerTool(
     "cloud_delete_firewall",
