@@ -19,6 +19,7 @@
     "test/live-validate.ts",
     "test/load.ts",
     "test/map.ts",
+    "test/rate-limit.ts",
     "test/release-tag.ts",
     "test/resource-ids.ts",
     "test/safety-guards.ts",

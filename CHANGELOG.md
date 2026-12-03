@@ -5,6 +5,9 @@ Changelog, and this project follows semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+- A 429 rate limit response now says the project's hourly limit, about how soon one request frees up, and the UTC time the full quota recovers, when Hetzner sends those headers. Missing or malformed headers still return the original error text.
+
 ## [0.8.0] - 2026-11-30
 
 ### Fixed

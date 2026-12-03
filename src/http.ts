@@ -135,6 +135,56 @@ async function readCapped(res: Response): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+/** A header that is a plain non-negative integer. Anything else is ignored. */
+function headerCount(res: Response, name: string): number | undefined {
+  const raw = res.headers?.get(name)?.trim();
+  if (raw === undefined || !/^\d+$/.test(raw)) return undefined;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) ? n : undefined;
+}
+
+/** UNIX seconds to an ISO UTC timestamp. Undefined when the instant is not a real date. */
+function isoUnix(seconds: number): string | undefined {
+  const ms = seconds * 1000;
+  if (!Number.isFinite(ms) || ms > 8.64e15) return undefined;
+  const date = new Date(ms);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+/** One request frees up every (3600 / limit) seconds. At 3600 per hour, that is one per second. */
+function freesUp(limit: number): string {
+  const seconds = 3600 / limit;
+  const tenths = Math.round(seconds * 10) / 10;
+  if (tenths === 0) return `every ${seconds.toFixed(2)} seconds`;
+  if (tenths === 1) return "every second";
+  const text = Number.isInteger(tenths) ? String(tenths) : tenths.toFixed(1);
+  return `every ${text} seconds`;
+}
+
+/**
+ * Plain text for a 429 that carries RateLimit-* headers.
+ * Returns undefined when none of the headers are present and readable, so the caller keeps the body text.
+ * Robot is unchanged unless it sends the same headers.
+ */
+function rateLimitText(res: Response): string | undefined {
+  const limit = headerCount(res, "RateLimit-Limit");
+  const remaining = headerCount(res, "RateLimit-Remaining");
+  const reset = headerCount(res, "RateLimit-Reset");
+  const hourly = limit !== undefined && limit > 0 ? limit : undefined;
+  const recovers = reset !== undefined ? isoUnix(reset) : undefined;
+  if (hourly === undefined && remaining === undefined && recovers === undefined) return undefined;
+  const parts = ["The project's Hetzner API rate limit was reached."];
+  if (hourly !== undefined) {
+    parts.push(`The hourly limit is ${hourly} ${hourly === 1 ? "request" : "requests"}.`);
+    parts.push(`One request frees up about ${freesUp(hourly)}.`);
+  }
+  if (recovers !== undefined) parts.push(`The full quota recovers at ${recovers}.`);
+  if (remaining !== undefined) {
+    parts.push(`${remaining} ${remaining === 1 ? "request remains" : "requests remain"} in the current window.`);
+  }
+  return parts.join(" ");
+}
+
 export async function hetznerRequest(cfg: HetznerConfig, opts: RequestOpts): Promise<unknown> {
   const surface = opts.surface;
   const def = SURFACES[surface];
@@ -215,7 +265,9 @@ export async function hetznerRequest(cfg: HetznerConfig, opts: RequestOpts): Pro
       errObj && typeof errObj === "object" && "message" in errObj
         ? String((errObj as { message: unknown }).message)
         : text || res.statusText;
-    throw new HetznerApiError(surface, res.status, code, redactSecrets(message), json);
+    // No retry. A repeated write could bill twice. A 429 names when the quota recovers instead.
+    const told = res.status === 429 ? rateLimitText(res) : undefined;
+    throw new HetznerApiError(surface, res.status, code, told ?? redactSecrets(message), json);
   }
 
   return json ?? {};
