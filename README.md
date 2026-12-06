@@ -260,7 +260,7 @@ A one-line summary sits at the top, for example "12 invoices, all totals check o
 
 Every answer is shaped to cost your AI as few tokens as possible. Lists come back as a compact view. A server or load balancer keeps its public addresses, a volume keeps its size and which server it is on, and nested objects collapse to their name (a server type reads `cx23`, not its full price table). Empty fields are dropped, and JSON is not indented. Pass `verbose: true` whenever you need everything. Measured on a live account, this cut server type lists by 49%, locations by 47%, and images by 40%.
 
-The tool list itself costs tokens in every conversation. Set `HETZNER_MCP_TOOLS=lean` to skip the 27 list shortcuts; `cloud_request` with GET reads the same data, and the tool list drops from about 11,300 to 7,200 tokens. A test in CI fails if the tool list or the common answers grow past their budget.
+The tool list itself costs tokens in every conversation. Set `HETZNER_MCP_TOOLS=lean` to skip the 27 list shortcuts; `cloud_request` with GET reads the same data, and the tool list drops from about 11,300 to 7,200 tokens. Set `HETZNER_MCP_READONLY=1` and the 24 curated write tools are not registered either, so the list is 35 tools (about 6,500 tokens), or 8 with lean (about 2,400 tokens). A test in CI fails if the tool list or the common answers grow past their budget.
 
 ## Cost safety, the part you actually worry about
 
@@ -272,6 +272,7 @@ A wrong API call should never cost you money you did not intend. This tool is bu
 - Resources that are free to create, such as SSH keys, networks, firewalls, and placement groups, are created normally.
 - Resources that cost money, such as servers, volumes, load balancers, floating and primary IPs, and storage boxes, are guarded. Billed creation is off until you set `HETZNER_MCP_ALLOW_BILLED=1`, and even then the tool refuses each one unless you pass an explicit confirm, after it fetches and shows you the live hourly and monthly price.
 - Actions that interrupt a running machine, such as power off, reboot, rebuild, or a password reset, also need an explicit confirm.
+- Set `HETZNER_MCP_READONLY=1` when the server should only look. The 24 curated write tools (create, delete, attach, detach, and assign) are not registered, so they are not in the tool list. The three generic request tools stay, because a GET is a read, and they still refuse POST, PUT, PATCH, and DELETE. `doctor` reports this as read-only, with the curated write tools not registered. The startup line still says "Read-only mode."
 - Every write waits for Hetzner to finish the work and tells you if it failed, instead of reporting success while the job is still running.
 - Nothing in the test suite leaves a billed resource running. The whole build is tracked in a cost ledger in [docs/ROADMAP.md](docs/ROADMAP.md), with a target of under five cents total.
 - Each tool also sets an MCP annotation so a client can tell a read from a write and a delete from a create. The annotation is a hint on top of the guards above, not a replacement. The MCP spec says clients must treat annotations as untrusted.

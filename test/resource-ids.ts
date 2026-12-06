@@ -7,7 +7,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { loadConfig } from "../src/config.js";
-import { id } from "../src/tools/write-cloud.js";
+import { id, registerCloudWriteTools } from "../src/tools/write-cloud.js";
+import { registerWriteTools } from "../src/tools/write.js";
 import { registerAllTools } from "../src/tools/register.js";
 
 let passed = 0;
@@ -45,9 +46,15 @@ globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
 const cfg = loadConfig({ HETZNER_CLOUD_TOKEN: "goodtoken", HETZNER_MCP_ACTION_WAIT_MS: "0" });
 const readOnly = loadConfig({ HETZNER_CLOUD_TOKEN: "goodtoken", HETZNER_MCP_READONLY: "1", HETZNER_MCP_ACTION_WAIT_MS: "0" });
 
-async function caller(config: ReturnType<typeof loadConfig>) {
+async function caller(config: ReturnType<typeof loadConfig>, directWrites = false) {
   const server = new McpServer({ name: "hetzner-mcp", version: "test" });
-  registerAllTools(server, config, {});
+  if (directWrites) {
+    // The handlers still refuse in read-only mode when registered on their own.
+    registerWriteTools(server, config);
+    registerCloudWriteTools(server, config);
+  } else {
+    registerAllTools(server, config, {});
+  }
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "t", version: "1" });
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -58,7 +65,7 @@ async function caller(config: ReturnType<typeof loadConfig>) {
 }
 
 const call = await caller(cfg);
-const callRo = await caller(readOnly);
+const callRo = await caller(readOnly, true);
 
 const DELETES: Array<[string, string]> = [
   ["cloud_delete_server", "/servers"],

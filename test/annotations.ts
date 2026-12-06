@@ -125,9 +125,9 @@ function same(got: Hints | undefined, want: Required<Hints>): boolean {
   );
 }
 
-async function list(env: NodeJS.ProcessEnv): Promise<Listed[]> {
+async function list(env: NodeJS.ProcessEnv, cfgEnv: NodeJS.ProcessEnv = {}): Promise<Listed[]> {
   const server = new McpServer({ name: "hetzner-mcp", version: "test" });
-  registerAllTools(server, loadConfig({}), env);
+  registerAllTools(server, loadConfig(cfgEnv), env);
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "annotations", version: "1" });
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -176,13 +176,34 @@ function check(tools: Listed[], expectAbsent: string[]): void {
   }
 }
 
+/** Curated writes only. The three request tools also have readOnlyHint false, but they read as well as write. */
+const REQUESTS = ["cloud_request", "storagebox_request", "robot_request"];
+const CURATED_WRITES = [...ADDITIVE, ...DESTRUCTIVE.filter((n) => !REQUESTS.includes(n))];
+
 const full = await list({});
 const lean = await list({ HETZNER_MCP_TOOLS: "lean" });
-process.stdout.write(`tools=${full.length} lean=${lean.length}\n`);
+const readonly = await list({}, { HETZNER_MCP_READONLY: "1" });
+const readonlyLean = await list({ HETZNER_MCP_TOOLS: "lean" }, { HETZNER_MCP_READONLY: "1" });
+process.stdout.write(`tools=${full.length} lean=${lean.length} readonly=${readonly.length} readonly-lean=${readonlyLean.length}\n`);
 assert("full set is 59 tools", full.length === 59);
 assert("lean set drops the 27 list shortcuts", lean.length === 32);
+assert("read-only hides the 24 curated write tools", CURATED_WRITES.length === 24 && readonly.length === 35);
+assert("read-only lean is the 8 tools that are not list shortcuts and not curated writes", readonlyLean.length === 8);
 check(full, []);
 check(lean, LIST_SHORTCUTS);
+check(readonly, CURATED_WRITES);
+check(readonlyLean, [...LIST_SHORTCUTS, ...CURATED_WRITES]);
+
+const names = (tools: Listed[]) => tools.map((t) => t.name).sort();
+const expected = [...READS, ...CLOSED, ...ADDITIVE, ...DESTRUCTIVE].sort();
+assert("read-only off registers the same names as the full set", names(full).join("\n") === expected.join("\n"));
+assert(
+  "read-only names are that set minus the curated writes",
+  names(readonly).join("\n") === expected.filter((n) => !CURATED_WRITES.includes(n)).join("\n"),
+);
+assert("read-only list contains no curated write name", CURATED_WRITES.every((n) => !names(readonly).includes(n)));
+assert("read-only still registers the request tools", REQUESTS.every((n) => names(readonly).includes(n)));
+assert("read-only registers fewer tools than the full set", readonly.length < full.length);
 
 process.stdout.write(`\n${passed}/${total} annotation checks passed\n`);
 if (passed !== total) process.exitCode = 1;
