@@ -5,6 +5,9 @@ Changelog, and this project follows semantic versioning.
 
 ## [Unreleased]
 
+### Changed
+- `HETZNER_MCP_READONLY=1` no longer registers the 24 curated write tools. A client listing tools sees the reads, `infra_map`, `infra_audit`, `find_capacity`, `spend_history`, `contribute_or_report`, and the three generic request tools: 35 tools, or 8 with `HETZNER_MCP_TOOLS=lean`. The request tools stay because they also read, and they still refuse POST, PUT, PATCH, and DELETE. The write-tool handlers still refuse if something registers them directly. With read-only off, the tool list is the same 59 names as before. `doctor` says the curated write tools are not registered. The startup line still says "Read-only mode."
+
 ## [0.8.0] - 2026-11-30
 
 ### Fixed

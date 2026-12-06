@@ -9,6 +9,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { registerAllTools } from "../src/tools/register.js";
+import { registerCloudWriteTools } from "../src/tools/write-cloud.js";
 import { formatResult, resultBlocks } from "../src/format.js";
 import { hetznerRequest } from "../src/http.js";
 import { DATA_FENCE } from "../src/text.js";
@@ -214,10 +215,13 @@ assert("encoded ?, # and % in a path are refused", refusedEncoded === 5);
       return new Response("{}", { status: 201 });
     }) as typeof fetch;
   };
-  const call = async (env: NodeJS.ProcessEnv, args: Record<string, unknown>) => {
+  const call = async (env: NodeJS.ProcessEnv, args: Record<string, unknown>, directWrite = false) => {
     arm();
     const server = new McpServer({ name: "hetzner-mcp", version: "test" });
-    registerAllTools(server, loadConfig(env), {});
+    const cfg = loadConfig(env);
+    // Read-only mode does not register this tool. Pass directWrite to call the handler anyway.
+    if (directWrite) registerCloudWriteTools(server, cfg);
+    else registerAllTools(server, cfg, {});
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "t", version: "1" });
     await Promise.all([server.connect(a), client.connect(b)]);
@@ -239,8 +243,8 @@ assert("encoded ?, # and % in a path are refused", refusedEncoded === 5);
   const unconfirmed = await call(billed, { name: "edge", load_balancer_type: "lb11", public_net: { ipv4: 10, ipv6: 11 } });
   assert("LB public_net still needs confirm", unconfirmed.isError && calls.length === 0 && unconfirmed.text.includes("COST GUARD"));
 
-  const readonly = await call({ ...billed, HETZNER_MCP_READONLY: "1" }, { ...base, public_net: { ipv4: 10 } });
-  assert("LB public_net is refused in read-only mode", readonly.isError && calls.length === 0 && readonly.text.includes("read-only"));
+  const readonly = await call({ ...billed, HETZNER_MCP_READONLY: "1" }, { ...base, public_net: { ipv4: 10 } }, true);
+  assert("LB public_net is refused in read-only mode when the tool is registered directly", readonly.isError && calls.length === 0 && readonly.text.includes("read-only"));
 
   const created = await call(billed, {
     ...base,

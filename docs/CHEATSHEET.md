@@ -41,9 +41,11 @@ robot_list_rdns. Plus contribute_or_report.
 | create SSH key, network, firewall, placement group | free | no |
 | create server, volume, load balancer, floating or primary IP, storage box | billed | yes, plus price shown |
 | DELETE anything | free, stops billing | yes, data loss guard |
-| any write in read-only mode | n/a | refused |
+| any write through a request tool in read-only mode | n/a | refused |
 
 Every tool also carries an MCP annotation (read-only, additive or destructive) so a client knows what to confirm. Creating a firewall with `apply_to` and assigning a floating IP count as destructive, because both can cut traffic to a running server.
+
+`HETZNER_MCP_READONLY=1` does not register the 24 curated write tools. The three request tools stay, and a write through them is refused.
 
 A load balancer can reuse Primary IPs you already own. Pass their ids in `public_net.ipv4` and `public_net.ipv6` on `cloud_create_load_balancer`.
 

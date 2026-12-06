@@ -34,8 +34,9 @@ for you, repeatedly, and to keep you safe from a surprise bill while it does. Di
 
 ### Can it delete my things by accident?
 
-No. Every delete requires an explicit confirm. You can also run it in read only mode, where it
-refuses every write, if you just want it to look and report.
+No. Every delete requires an explicit confirm. You can also run it in read only mode, where the
+curated write tools are not registered and the generic request tools refuse every write, if you
+just want it to look and report.
 
 ## For builders
 
@@ -100,7 +101,8 @@ read only mode, and a kill switch to hard disable billed creation.
 
 ### Can I forbid it from ever spending money?
 
-Yes. Set HETZNER_MCP_READONLY=1 to refuse all writes, or leave HETZNER_MCP_ALLOW_BILLED unset
+Yes. Set HETZNER_MCP_READONLY=1 and the curated write tools are not registered, while the
+generic request tools stay and refuse every write. Or leave HETZNER_MCP_ALLOW_BILLED unset
 (the default) to allow free resources but hard-block anything billed. Set
 HETZNER_MCP_ALLOW_BILLED=1 only when you intentionally want billed creates with per-call confirm.
 

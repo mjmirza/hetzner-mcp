@@ -14,6 +14,10 @@ token efficient on purpose.
 - The 3 generic tools alone give complete coverage of every endpoint, so the curated tools
   are an ergonomic, safer convenience, not a requirement. A caller with a tight tool budget
   can rely on the generic tools plus the reads.
+- `HETZNER_MCP_READONLY=1` leaves the 24 curated write tools unregistered. The list is then
+  35 tools (about 6,500 tokens), or 8 with `HETZNER_MCP_TOOLS=lean` (about 2,400 tokens):
+  the 3 generic request tools, `infra_map`, `infra_audit`, `spend_history`, `find_capacity`,
+  and `contribute_or_report`. The request tools still read, and they still refuse write methods.
 
 ## Response discipline
 
