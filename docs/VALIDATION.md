@@ -80,6 +80,10 @@ is no longer registered. Hetzner returns HTTP 410 for `GET /datacenters` and
 | robot_list_storageboxes | passed (empty collection by design) |
 | robot_list_rdns | passed |
 
+`storagebox_list_snapshots` and `storagebox_list_subaccounts` were added after this run.
+They were not called here. Offline tests cover the request path, the filters, the id check,
+read-only mode, and the cost guard.
+
 ### Write tools and guards
 
 | Tool or path | Scenario | Result |

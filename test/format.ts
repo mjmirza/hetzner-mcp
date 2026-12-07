@@ -161,6 +161,58 @@ const keys = (o: object) => Object.keys(o).sort().join(",");
   assert("storage box type keeps name and size, not price", JSON.stringify(box.storage_box_type) === '{"name":"bx11","size":1099511627776}');
   assert("storage box location collapses to its name", box.location === "fsn1");
 
+  const snap = compact({
+    snapshots: [
+      {
+        id: 3,
+        name: "snap-1",
+        description: "nightly",
+        is_automatic: true,
+        created: "2026-01-02T03:04:05Z",
+        stats: { size: 100, size_filesystem: 80 },
+        labels: { env: "prod" },
+        storage_box: 2,
+      },
+    ],
+  }).items[0]!;
+  assert(
+    "snapshot keeps name, automatic flag, created, and size",
+    snap.id === 3 && snap.name === "snap-1" && snap.description === "nightly" && snap.is_automatic === true && snap.created === "2026-01-02T03:04:05Z" && JSON.stringify(snap.stats) === '{"size":100}',
+  );
+  assert("snapshot drops filesystem size and the parent box id", !JSON.stringify(snap).includes("size_filesystem") && !("storage_box" in snap));
+  const manual = compact({
+    snapshots: [{ id: 4, name: "manual", description: "before upgrade", is_automatic: false, created: "2026-02-01T00:00:00Z", stats: { size: 0, size_filesystem: 0 } }],
+  }).items[0]!;
+  assert("manual snapshot keeps is_automatic false and a zero size", manual.is_automatic === false && JSON.stringify(manual.stats) === '{"size":0}');
+
+  const sub = compact({
+    subaccounts: [
+      {
+        id: 9,
+        name: "backup-user",
+        username: "u123456-sub1",
+        home_directory: "backups",
+        server: "u123456-sub1.your-storagebox.de",
+        access_settings: { reachable_externally: false, samba_enabled: false, ssh_enabled: true, webdav_enabled: false, readonly: true },
+        description: "offsite",
+        labels: {},
+        created: "2026-01-01T00:00:00Z",
+        storage_box: 2,
+      },
+    ],
+  }).items[0]!;
+  assert(
+    "subaccount keeps username, home, server, access settings, and description",
+    sub.id === 9 &&
+      sub.name === "backup-user" &&
+      sub.username === "u123456-sub1" &&
+      sub.home_directory === "backups" &&
+      sub.server === "u123456-sub1.your-storagebox.de" &&
+      sub.description === "offsite" &&
+      JSON.stringify(sub.access_settings) === '{"reachable_externally":false,"samba_enabled":false,"ssh_enabled":true,"webdav_enabled":false,"readonly":true}',
+  );
+  assert("subaccount drops an empty label set and the parent box id", !("labels" in sub) && !("storage_box" in sub));
+
   const action = compact({
     actions: [{ id: 99, command: "create_server", status: "running", progress: 0, started: "2026-01-01T00:00:00+00:00", resources: [{ id: 1, type: "server" }] }],
   }).items[0]!;

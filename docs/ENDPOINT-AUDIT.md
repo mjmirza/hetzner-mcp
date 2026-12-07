@@ -153,3 +153,14 @@ The same sources state the constraints. `public_net` is only allowed when the pu
 | Date | Change | Affected here | Status |
 |---|---|---|---|
 | 2026-10-05 | POST /load_balancers accepts public_net.ipv4 and public_net.ipv6 Primary IP ids | cloud_create_load_balancer | Supported. Optional public_net is validated and sent on the create body. A public_net value with public_interface false is refused before the request. The create stays billed and still needs confirm. Covered offline by test/api-shape.ts and test/safety-guards.ts. No billed live create was run. |
+
+## Storage Box snapshots and subaccounts
+
+Read from the Hetzner API changelog (https://docs.hetzner.cloud/changelog) and the official spec (https://docs.hetzner.cloud/hetzner.spec.json), which the reference at https://docs.hetzner.cloud/reference/hetzner is built from. The December 2025 entry "New features for Storage Box API" adds `is_automatic` on list Snapshots, `username` on list Subaccounts, and `sort` on both. A later entry, "Storage Box Subaccount names added", adds `name` on a subaccount. No live call was made for this section.
+
+| Endpoint | Tool | What the spec says |
+|---|---|---|
+| GET /storage_boxes/{id}/snapshots | storagebox_list_snapshots | Query: name, label_selector, sort (id, name, created, each with optional :asc or :desc), is_automatic. Response item: id, name, description, labels, stats.size, stats.size_filesystem, is_automatic, created, storage_box. No page or per_page. |
+| GET /storage_boxes/{id}/subaccounts | storagebox_list_subaccounts | Query: name, label_selector, sort (id or created, each with optional :asc or :desc), username. Response item: id, name, username, home_directory, server, access_settings (reachable_externally, samba_enabled, ssh_enabled, webdav_enabled, readonly), description, labels, created, storage_box. No page or per_page. |
+
+The id is the Storage Box id, an integer of at least 1. The compact view keeps id, name, description, is_automatic, created, and stats.size for a snapshot, and id, name, username, home_directory, server, access_settings, and description for a subaccount. Both tools are free GETs, so read-only mode allows them and the cost guard does not flag them. `HETZNER_MCP_TOOLS=lean` leaves them out with the other list tools. Covered offline by test/safety-guards.ts, test/format.ts, and test/annotations.ts.

@@ -286,5 +286,117 @@ assert("encoded ?, # and % in a path are refused", refusedEncoded === 5);
   globalThis.fetch = realFetch;
 }
 
+// Storage Box snapshots and subaccounts are free GETs. The id is a positive integer.
+{
+  const realFetch = globalThis.fetch;
+  const calls: Array<{ url: string; method: string }> = [];
+  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(url), method: init?.method ?? "GET" });
+    return new Response(JSON.stringify({ snapshots: [], subaccounts: [] }), { status: 200 });
+  }) as typeof fetch;
+  const call = async (env: NodeJS.ProcessEnv, name: string, args: Record<string, unknown>) => {
+    const server = new McpServer({ name: "hetzner-mcp", version: "test" });
+    registerAllTools(server, loadConfig(env), {});
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "t", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    try {
+      const r = (await client.callTool({ name, arguments: args })) as { content: Array<{ text: string }>; isError?: boolean };
+      return { text: r.content.map((c) => c.text).join("\n"), isError: !!r.isError };
+    } catch (err) {
+      return { text: err instanceof Error ? err.message : String(err), isError: true };
+    } finally {
+      await client.close();
+    }
+  };
+  const env = { HETZNER_CLOUD_TOKEN: "goodtoken" };
+  const ro = { ...env, HETZNER_MCP_READONLY: "1" };
+  const listed = async (e: NodeJS.ProcessEnv) => {
+    const server = new McpServer({ name: "hetzner-mcp", version: "test" });
+    registerAllTools(server, loadConfig(e), e);
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "t", version: "1" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const { tools } = await client.listTools();
+    await client.close();
+    return tools;
+  };
+
+  assert(
+    "GET storage box snapshots is not billed",
+    !classifyCost("storagebox", "GET", "/storage_boxes/42/snapshots").billed && !classifyCost("storagebox", "GET", "/storage_boxes/42/snapshots?is_automatic=true").billed,
+  );
+  assert(
+    "GET storage box subaccounts is not billed",
+    !classifyCost("storagebox", "GET", "/storage_boxes/42/subaccounts").billed && !classifyCost("storagebox", "GET", "/storage_boxes/42/subaccounts?username=u1").billed,
+  );
+  assert(
+    "GET storage box snapshots and subaccounts are not destructive",
+    !classifyDestructive("GET", "/storage_boxes/42/snapshots").destructive && !classifyDestructive("GET", "/storage_boxes/42/subaccounts").destructive,
+  );
+
+  calls.length = 0;
+  const snaps = await call(env, "storagebox_list_snapshots", { id: "42", query: { is_automatic: false, sort: "created:desc" } });
+  const snapUrl = calls[0] ? new URL(calls[0].url) : undefined;
+  assert(
+    "snapshots GET /storage_boxes/42/snapshots and pass is_automatic and sort",
+    snaps.isError === false &&
+      calls.length === 1 &&
+      calls[0]?.method === "GET" &&
+      snapUrl?.origin === "https://api.hetzner.com" &&
+      snapUrl?.pathname === "/v1/storage_boxes/42/snapshots" &&
+      snapUrl?.searchParams.get("is_automatic") === "false" &&
+      snapUrl?.searchParams.get("sort") === "created:desc" &&
+      snapUrl?.searchParams.get("per_page") === null &&
+      !snaps.text.includes("COST GUARD"),
+  );
+
+  calls.length = 0;
+  const subs = await call(env, "storagebox_list_subaccounts", { id: 42, query: { username: "u123456-sub1", sort: "id:asc" } });
+  const subUrl = calls[0] ? new URL(calls[0].url) : undefined;
+  assert(
+    "subaccounts GET /storage_boxes/42/subaccounts and pass username and sort",
+    subs.isError === false &&
+      calls.length === 1 &&
+      calls[0]?.method === "GET" &&
+      subUrl?.pathname === "/v1/storage_boxes/42/subaccounts" &&
+      subUrl?.searchParams.get("username") === "u123456-sub1" &&
+      subUrl?.searchParams.get("sort") === "id:asc" &&
+      subUrl?.searchParams.get("per_page") === null &&
+      !subs.text.includes("COST GUARD"),
+  );
+
+  calls.length = 0;
+  const snapsRo = await call(ro, "storagebox_list_snapshots", { id: 7 });
+  const subsRo = await call(ro, "storagebox_list_subaccounts", { id: "7" });
+  assert(
+    "read-only mode allows snapshot and subaccount lists",
+    snapsRo.isError === false && subsRo.isError === false && calls.length === 2 && calls.every((c) => c.method === "GET") && !snapsRo.text.includes("read-only") && !subsRo.text.includes("read-only"),
+  );
+
+  for (const bad of ["0", "00", "01", 0, -1, "1.5", "", " 12", "12 "]) {
+    calls.length = 0;
+    const snapBad = await call(env, "storagebox_list_snapshots", { id: bad });
+    const subBad = await call(env, "storagebox_list_subaccounts", { id: bad });
+    assert(`storage box lists refuse id ${JSON.stringify(bad)} before any request`, snapBad.isError && subBad.isError && calls.length === 0);
+  }
+  calls.length = 0;
+  const missingSnap = await call(env, "storagebox_list_snapshots", {});
+  const missingSub = await call(env, "storagebox_list_subaccounts", {});
+  assert("storage box lists refuse a missing id before any request", missingSnap.isError && missingSub.isError && calls.length === 0);
+
+  const full = await listed({});
+  const lean = await listed({ HETZNER_MCP_TOOLS: "lean" });
+  const names = (tools: Array<{ name: string }>) => new Set(tools.map((t) => t.name));
+  const fullNames = names(full);
+  const leanNames = names(lean);
+  assert(
+    "snapshot and subaccount lists are registered reads and absent from the lean set",
+    fullNames.has("storagebox_list_snapshots") && fullNames.has("storagebox_list_subaccounts") && !leanNames.has("storagebox_list_snapshots") && !leanNames.has("storagebox_list_subaccounts") && !leanNames.has("storagebox_list"),
+  );
+
+  globalThis.fetch = realFetch;
+}
+
 process.stdout.write(`\n${passed}/${total} safety-guard checks passed\n`);
 if (passed !== total) process.exitCode = 1;

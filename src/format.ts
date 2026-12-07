@@ -49,6 +49,10 @@ const COMPACT_FIELDS = [
   "dc",
   "cancelled",
   "paid_until",
+  "is_automatic",
+  "username",
+  "home_directory",
+  "access_settings",
 ];
 
 function projectItem(item: unknown): unknown {
@@ -83,6 +87,11 @@ function projectItem(item: unknown): unknown {
   if (picked.location === undefined && "home_location" in inner) {
     const home = flatten(inner.home_location, "location");
     if (home !== undefined) picked.location = home;
+  }
+  // A Storage Box snapshot keeps its size under stats. size_filesystem stays behind verbose.
+  if ("is_automatic" in inner && inner.stats && typeof inner.stats === "object" && !Array.isArray(inner.stats)) {
+    const size = (inner.stats as Record<string, unknown>).size;
+    if (typeof size === "number") picked.stats = { size };
   }
   return Object.keys(picked).length > 0 ? picked : inner;
 }
